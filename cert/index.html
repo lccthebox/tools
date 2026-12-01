@@ -58,7 +58,7 @@
     background:var(--card);border:1px solid var(--line);border-radius:var(--r);
     padding:26px 24px;box-shadow:var(--shadow);margin-bottom:16px;
   }
-  .card h2{font-size:16px;font-weight:700;letter-spacing:-.02em}
+  .card h1,.card h2{font-size:16px;font-weight:700;letter-spacing:-.02em}
   .card .desc{font-size:13px;color:var(--ink-soft);margin-top:5px;margin-bottom:4px}
 
   .sec-label{
@@ -123,7 +123,7 @@
     .daygrid button:not(.blank)::before{content:"";position:absolute;inset-block:-4px;inset-inline:-4px}
     textarea{min-height:112px}
   }
-  .daygrid button.blank{border:0;background:transparent;cursor:default}
+  .daygrid .blank{border:0;background:transparent}
   .daygrid button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
   .daycount{font-size:12.5px;color:var(--ink-soft);margin-top:10px}
   .daycount b{color:var(--accent-deep)}
@@ -226,7 +226,7 @@
   .request-summary{padding:12px;margin-top:16px;background:var(--field);border-radius:10px;font-size:14px;overflow-wrap:anywhere}
   .request-summary:empty{display:none}
   .sign-clear{min-height:44px;min-width:64px;font-size:14px}
-  .card h2{font-size:20px}
+  .card h1,.card h2{font-size:20px}
   label,.field-title{font-size:14px}
   .field-title{font-weight:600;color:var(--ink-soft);margin-top:14px}
   .sec-label{font-size:13px;color:var(--ink-soft)}
@@ -237,6 +237,7 @@
   #request_form [hidden]{display:none!important}
   @media(max-width:520px){.card{padding:22px 16px}.wrap{padding-inline:14px}.btn{font-size:16px}.opt{font-size:13px}}
   @media(max-width:340px){.wrap{padding-inline:10px}.card{padding-inline:10px}.daygrid{gap:2px}.doc-pick label{padding-inline:12px}}
+  @media(max-width:340px){.daygrid button:not(.blank)::before{inset:-1px}}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.btn:hover{transform:none}}
 </style>
 </head>
@@ -248,9 +249,9 @@
   </header>
 
   <!-- ============ 학생 신청 ============ -->
-  <section id="view-req">
+  <main id="view-req">
     <form class="card" id="request_form" novalidate>
-      <h2>서류 신청</h2>
+      <h1>서류 신청</h1>
       <p class="desc">받을 서류부터 골라 주세요. 선택한 서류에 필요한 정보를 입력해 주세요.</p>
       <div id="r_errors" class="form-errors" role="alert" tabindex="-1" hidden></div>
       <fieldset id="request_fields" class="request-fields">
@@ -261,7 +262,7 @@
 
       <div class="sec-label">신청자 정보</div>
       <label for="r_name">이름 <span class="req">*</span></label>
-      <input id="r_name" placeholder="홍길동" autocomplete="name" maxlength="200">
+      <input id="r_name" placeholder="홍길동" autocomplete="name" maxlength="200" required>
 
       <div class="grid2">
         <div id="birth-wrap">
@@ -270,12 +271,12 @@
         </div>
         <div>
           <label for="r_phone">연락처 <span class="req">*</span></label>
-          <input id="r_phone" type="tel" placeholder="010-0000-0000" inputmode="tel" autocomplete="tel">
+          <input id="r_phone" type="tel" placeholder="010-0000-0000" inputmode="tel" autocomplete="tel" required>
         </div>
       </div>
 
       <label for="r_email">이메일 <span class="req">*</span></label>
-      <input id="r_email" type="email" placeholder="name@email.com" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false">
+      <input id="r_email" type="email" placeholder="name@email.com" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" required>
 
       <div id="academic-fields">
       <div class="sec-label">수강 정보</div>
@@ -326,7 +327,7 @@
       더박스 어학원 · 대표 정원철 · 755-86-01909<br>
       대구광역시 중구 동성로 2, 7·8층 (협성빌딩)
     </div>
-  </section>
+  </main>
 
   <!-- ============ 관리자 ============ -->
   <section id="view-adm" style="display:none">
@@ -444,8 +445,9 @@ function buildAttend(){
     <label for="att_month">달력 월 <span class="req">*</span> <span class="opt">(월을 바꿔도 선택한 날짜가 유지됩니다)</span></label>
     <select id="att_month" onchange="renderDays()">${opts}</select>
     <div class="daywrap">
-      <label>출석한 날짜 선택 <span class="req">*</span> <span class="opt">(여러 달·여러 날 선택)</span></label>
-      <div class="daygrid" id="daygrid" role="group" aria-label="출석 날짜 선택" tabindex="-1"></div>
+      <div class="field-title">출석한 날짜 선택 <span class="req">*</span> <span class="opt">(여러 달·여러 날 선택)</span></div>
+      <p id="att_date_help" class="desc">키보드: 방향키로 이동, 스페이스 또는 Enter로 선택합니다. Tab으로 달력을 나갑니다.</p>
+      <div class="daygrid" id="daygrid" role="group" aria-label="출석 날짜 선택" aria-describedby="att_date_help" data-base-describedby="att_date_help" tabindex="-1"></div>
       <div class="daycount" id="daycount" aria-live="polite"></div>
     </div>
     <div class="field-title">총 수업 횟수 <span class="opt">(모르면 학원 확인)</span></div>
@@ -462,16 +464,24 @@ function renderDays(){
   const grid=document.getElementById('daygrid');
   const wd=['일','월','화','수','목','금','토'];
   let html=wd.map(d=>`<div class="dh">${d}</div>`).join('');
-  for(let i=0;i<first;i++)html+=`<button class="blank" disabled></button>`;
+  const entry=[...attendSel].find(date=>date.startsWith(mv+'-'))||`${mv}-01`;
+  for(let i=0;i<first;i++)html+=`<span class="blank" aria-hidden="true"></span>`;
   for(let d=1;d<=days;d++){
     const dateKey=`${mv}-${String(d).padStart(2,'0')}`;
     const selected=attendSel.has(dateKey);
-    html+=`<button type="button" class="${selected?'on':''}" data-date="${dateKey}" aria-pressed="${selected}" aria-label="${y}년 ${m}월 ${d}일" onclick="toggleDay(this,'${dateKey}')">${d}</button>`;
+    html+=`<button type="button" class="${selected?'on':''}" data-date="${dateKey}" tabindex="${dateKey===entry?0:-1}" aria-pressed="${selected}" aria-label="${y}년 ${m}월 ${d}일" onclick="toggleDay(this,'${dateKey}')">${d}일</button>`;
   }
   grid.innerHTML=html;
+  grid.onkeydown=event=>{
+    const buttons=[...grid.querySelectorAll('button[data-date]')],index=buttons.indexOf(event.target);if(index<0)return;
+    const day=index+first,positions={ArrowLeft:index-1,ArrowRight:index+1,ArrowUp:index-7,ArrowDown:index+7,Home:index-day%7,End:index+6-day%7};
+    if(!Object.hasOwn(positions,event.key))return;event.preventDefault();const next=Math.max(0,Math.min(buttons.length-1,positions[event.key]));
+    buttons.forEach((button,i)=>button.tabIndex=i===next?0:-1);buttons[next].focus();
+  };
   updateCount();
 }
 function toggleDay(btn,dateKey){
+  btn.closest('.daygrid').querySelectorAll('button[data-date]').forEach(button=>button.tabIndex=button===btn?0:-1);
   if(attendSel.has(dateKey))attendSel.delete(dateKey);
   else attendSel.add(dateKey);
   const selected=attendSel.has(dateKey);
@@ -511,10 +521,11 @@ function buildHold(){
       ※ 홀딩은 담당 선생님께 통지 후 승인이 된 부분만 처리가 가능합니다.<br>
       ※ 최대 개월 수는 3개월이며, 3개월 이후의 잔여 수강일수는 자동 소멸됩니다.
     </div>
-    <label>신청인 서명 <span class="req">*</span> <span class="opt">(아래 칸에 손가락이나 마우스로 서명해 주세요)</span></label>
+    <div class="field-title">신청인 서명 <span class="req">*</span></div>
+    <p id="hold_sign_help" class="desc">손가락이나 마우스로 아래 칸에 서명해 주세요. 서명 입력이 어려우면 학원에 도움을 요청해 주세요.</p>
     <div class="sign-pad-wrap">
-      <canvas id="hold_sign_pad" class="sign-pad" aria-label="신청인 서명 입력 영역" role="img" tabindex="0"></canvas>
-      <button type="button" class="sign-clear" onclick="clearSign()">지우기</button>
+      <canvas id="hold_sign_pad" class="sign-pad" aria-label="신청인 서명 입력 영역" aria-describedby="hold_sign_help" data-base-describedby="hold_sign_help" role="img" tabindex="0"></canvas>
+      <button type="button" class="sign-clear" aria-label="신청인 서명 지우기" onclick="clearSign()">지우기</button>
     </div>`;
   setTimeout(initSignPad,0);
   return grp;
@@ -601,12 +612,17 @@ function syncRequestOptions(){
   hide('period-custom',!signed&&o.periodMode!=='custom');hide('period-month',signed||o.periodMode!=='month');
   document.getElementById('r_period_mode').hidden=signed;document.getElementById('period-help').textContent=signed?'홀딩신청서는 본인이 확인한 강좌·수강기간과 서명이 필요합니다. 모르는 경우 학원에 먼저 문의해 주세요.':'서류에 필요한 수강기간을 선택해 주세요.';
   hide('att-manual',o.attendanceMode!=='manual');hide('att-known',o.totalUnknown);hide('reissue-note',o.issueKind!=='reissue');
+  const requireField=(id,required)=>{const field=document.getElementById(id);if(field)field.required=required;};
+  requireField('r_birth',academic);requireField('r_course',academic);requireField('r_course_etc',academic&&csel.value==='기타');
+  requireField('r_period_from',academic&&(signed||o.periodMode==='custom'));requireField('r_period_to',academic&&(signed||o.periodMode==='custom'));requireField('r_month',academic&&!signed&&o.periodMode==='month');
+  requireField('r_enrollment_amount',docs.includes('enroll')&&o.enrollmentAmountMode==='include'&&!o.enrollmentAmountUnknown);
+  requireField('att_total',docs.includes('attend')&&o.attendanceMode==='manual'&&!o.totalUnknown);requireField('x_hold_hold_from',signed);requireField('x_hold_hold_to',signed);
 }
 function focusRequestField(element){let parent=element?.parentElement;while(parent){if(parent.tagName==='DETAILS')parent.open=true;parent=parent.parentElement;}element?.focus();element?.scrollIntoView({block:'center'});}
 let requestValidated=false;
 function showRequestIssues(issues,focus=false){
   const form=document.getElementById('request_form'),summary=document.getElementById('r_errors');
-  form.querySelectorAll('[data-request-error]').forEach(element=>{element.removeAttribute('aria-invalid');element.removeAttribute('aria-describedby');element.removeAttribute('data-request-error');});
+  form.querySelectorAll('[data-request-error]').forEach(element=>{element.removeAttribute('aria-invalid');if(element.dataset.baseDescribedby)element.setAttribute('aria-describedby',element.dataset.baseDescribedby);else element.removeAttribute('aria-describedby');element.removeAttribute('data-request-error');});
   form.querySelectorAll('.field-error').forEach(element=>element.hidden=true);
   summary.replaceChildren();summary.hidden=!issues.length;
   if(!issues.length)return;
@@ -616,7 +632,7 @@ function showRequestIssues(issues,focus=false){
     const element=document.getElementById(issue.field);if(!element)return;
     const errorId=issue.field+'_error';let note=document.getElementById(errorId);
     if(!note){note=document.createElement('p');note.id=errorId;note.className='field-error';element.insertAdjacentElement('afterend',note);}
-    note.textContent=issue.message;note.hidden=false;element.setAttribute('aria-invalid','true');element.setAttribute('aria-describedby',errorId);element.setAttribute('data-request-error','true');
+    note.textContent=issue.message;note.hidden=false;element.setAttribute('aria-invalid','true');element.setAttribute('aria-describedby',[element.dataset.baseDescribedby,errorId].filter(Boolean).join(' '));element.setAttribute('data-request-error','true');
     const item=document.createElement('li'),link=document.createElement('a');link.href='#'+issue.field;link.textContent=issue.message;link.onclick=event=>{event.preventDefault();focusRequestField(element);};item.appendChild(link);list.appendChild(item);
   });
   if(focus){const first=document.getElementById(issues[0].field);focusRequestField(first);}
