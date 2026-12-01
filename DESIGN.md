@@ -202,3 +202,10 @@ Talk Flow is an operational tool for a non-technical study coordinator, a discus
 - Real classroom timing and printer hardware behavior require offline observation after local QA.
 - Speaking readiness proves the designed constraints and printable materials, not real-world learner participation; first-speech latency, ASK/REACT counts, leader interventions, and actual 20-minute duration remain pilot measurements.
 - Public-holiday lookup is not network-backed in this local build; coordinators can exclude specific dates and copy weekday settings month to month.
+
+## 학생 신청 정보·학원 확인 요청 (2026-12-01)
+- 기존 종이색·흰 카드·THEBOX 적색/ink/muted와16px 입력,14px 라벨,44px 터치 토큰 유지. 새 색/폰트/장식 모션 없음. 필요한서류→신청자→발급요청 순서로 정보 부담을 줄인다. 서류 선택은320px부터 minmax(0,1fr) 두 열로 줄이며 긴 명칭은 줄바꿈한다.
+- 같은 choice primitive(label+native input,44px이상)를 서류/학원확인 토글에 사용한다. 선택은 중립선+연한배경과 체크로 알리고 키보드focus-visible만 색상링을 쓴다. 보조정보는 native details/summary에, 오류가 있으면 해당 disclosure를 열고 초점을 이동한다.
+- 학원확인/직접입력은 명시적선택이다. 바꾸거나 서류를 추가·해제해도 작성값/서명을 유지하지만 숨은 입력을 실제 사실로 제출하지 않는다. 모르는 정보를0/오늘/100%로 추정하지 않는다. 전송중 잠금·실패시 보존·미확인결과 재시도확인은 그대로다.
+- 등록증만 신청하면 생년월일/강좌/수강기간 섹션을 요구하지 않는다. 홀딩 상담은 서명신청과 구분하며 날짜·서명이 없으면 실제홀딩서류를 만들지 않는다. 불필요한 개인정보 자동복원은 만들지 않는다.
+- 검증 페르소나: 총횟수/기간모르는학생,회사금액표시요청학생,기존재발급학생,375px키보드사용자,복수서류신청자. 알려준정보와학원확인사항이관리자에게손실없이전달돼야 한다.
