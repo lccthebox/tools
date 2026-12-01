@@ -251,7 +251,7 @@
   <section id="view-req">
     <form class="card" id="request_form" novalidate>
       <h2>서류 신청</h2>
-      <p class="desc">받을 서류부터 골라 주세요. 모르는 수강정보는 학원에서 확인할 수 있어요.</p>
+      <p class="desc">받을 서류부터 골라 주세요. 선택한 서류에 필요한 정보를 입력해 주세요.</p>
       <div id="r_errors" class="form-errors" role="alert" tabindex="-1" hidden></div>
       <fieldset id="request_fields" class="request-fields">
 
@@ -287,8 +287,8 @@
       </div>
 
       <label for="r_period_mode">어느 기간의 서류가 필요한가요?</label>
-      <select id="r_period_mode"><option value="academy">잘 모르겠어요 · 학원 확인 요청</option><option value="all">전체 수강기간</option><option value="month">특정 월</option><option value="custom">시작일·종료일 직접 입력</option></select>
-      <p class="desc" id="period-help">기간은 학원이 확인합니다. 날짜를 추측해서 적지 않아도 돼요.</p>
+      <select id="r_period_mode"><option value="custom">시작일·종료일 직접 입력</option><option value="month">특정 월</option><option value="all">전체 수강기간</option></select>
+      <p class="desc" id="period-help">서류에 필요한 수강기간을 선택해 주세요.</p>
       <div id="period-month" hidden><label for="r_month">필요한 월</label><input id="r_month" type="month"></div>
       <div id="period-custom" hidden><div class="field-title">수강기간</div>
       <div class="grid2">
@@ -299,7 +299,7 @@
       </div></div>
       <div id="enrollment-options" class="xblock" hidden>
         <label for="r_amount_mode">수강확인서에 금액을 표시할까요?</label>
-        <select id="r_amount_mode"><option value="omit">금액 없이 발급</option><option value="include">금액 포함</option><option value="academy">제출처 기준을 몰라요 · 학원과 상담</option></select>
+        <select id="r_amount_mode"><option value="omit">금액 없이 발급</option><option value="include">금액 포함</option></select>
         <div id="enrollment-amount" hidden><label for="r_amount_unknown"><input id="r_amount_unknown" type="checkbox" checked> 정확한 금액은 학원 확인 요청</label><div id="enrollment-known" hidden><label for="r_enrollment_amount">표시할 수강료(원)</label><input id="r_enrollment_amount" inputmode="numeric" placeholder="예) 200000"></div></div>
       </div>
       <div id="extra"></div>
@@ -387,7 +387,7 @@ const DOCS = {
 };
 
 const csel=document.getElementById('r_course');
-csel.innerHTML='<option value="__confirm__" selected>잘 모르겠어요 · 학원 확인 요청</option>'+
+csel.innerHTML='<option value="" disabled selected>강좌를 선택해 주세요</option>'+
   COURSES.map(c=>`<option value="${c}">${c}</option>`).join('');
 function onCourse(){
   document.getElementById('course-etc-wrap').style.display=(csel.value==="기타")?'block':'none';
@@ -599,7 +599,7 @@ function syncRequestOptions(){
   const hide=(id,hidden)=>{const element=document.getElementById(id);if(element)element.hidden=hidden;};
   hide('academic-fields',!academic);hide('birth-wrap',!academic);hide('enrollment-options',!docs.includes('enroll'));hide('enrollment-amount',o.enrollmentAmountMode!=='include');hide('enrollment-known',o.enrollmentAmountUnknown);
   hide('period-custom',!signed&&o.periodMode!=='custom');hide('period-month',signed||o.periodMode!=='month');
-  document.getElementById('r_period_mode').hidden=signed;document.getElementById('period-help').textContent=signed?'홀딩신청서는 본인이 확인한 강좌·수강기간과 서명이 필요합니다. 모르는 경우 학원에 먼저 문의해 주세요.':'정확한 기간은 학원에서 확인합니다. 날짜를 추측해서 적지 않아도 돼요.';
+  document.getElementById('r_period_mode').hidden=signed;document.getElementById('period-help').textContent=signed?'홀딩신청서는 본인이 확인한 강좌·수강기간과 서명이 필요합니다. 모르는 경우 학원에 먼저 문의해 주세요.':'서류에 필요한 수강기간을 선택해 주세요.';
   hide('att-manual',o.attendanceMode!=='manual');hide('att-known',o.totalUnknown);hide('reissue-note',o.issueKind!=='reissue');
 }
 function focusRequestField(element){let parent=element?.parentElement;while(parent){if(parent.tagName==='DETAILS')parent.open=true;parent=parent.parentElement;}element?.focus();element?.scrollIntoView({block:'center'});}
