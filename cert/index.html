@@ -20,7 +20,7 @@
 <meta name="twitter:description" content="수강확인서 · 출석확인서 · 홀딩신청서 · 청구서 · 수료증 · 영수증 · 사업자등록증">
 <style>
   :root{
-    --ink:#1c1f2a; --ink-soft:#5a5d68; --muted:#9a9aa3;
+    --ink:#1c1f2a; --ink-soft:#5a5d68; --muted:#666872;
     --paper:#f6f5f2; --card:#ffffff; --line:#eceae4; --line-strong:#ddd9d0;
     --accent:#c8472e; --accent-deep:#a8381f; --accent-tint:#fbeeea;
     --good:#1f7a4d; --good-tint:#e6f3ec;
@@ -83,7 +83,7 @@
   input:focus,select:focus,textarea:focus{
     outline:none;border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px var(--accent-tint);
   }
-  input::placeholder,textarea::placeholder{color:#b8b6ba}
+  input::placeholder,textarea::placeholder{color:#6d6f79}
   textarea{resize:vertical;min-height:74px;line-height:1.55}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
   @media(max-width:520px){.grid2{grid-template-columns:1fr}}
@@ -212,6 +212,29 @@
   .spin{display:inline-block;width:14px;height:14px;border:2px solid #ffffff66;border-top-color:#fff;border-radius:50%;animation:s .7s linear infinite;vertical-align:-2px;margin-right:7px}
   @keyframes s{to{transform:rotate(360deg)}}
   .foot{text-align:center;font-size:11.5px;color:var(--muted);margin-top:26px;line-height:1.8}
+  .request-fields{border:0;padding:0;margin:0;min-width:0}
+  .request-fields:disabled{opacity:.7}
+  .form-errors{padding:14px;background:var(--accent-tint);border:1px solid var(--accent);border-radius:10px;margin-top:16px;font-size:15px}
+  .form-errors ul{padding-left:20px;margin-top:8px}
+  .form-errors a{color:var(--accent-deep);display:inline-block;padding:8px 0;min-height:44px}
+  .field-error{color:var(--accent-deep);font-size:14px;margin-top:6px}
+  [aria-invalid="true"]{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:1px}
+  .doc-pick label:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+  .request-summary{padding:12px;margin-top:16px;background:var(--field);border-radius:10px;font-size:14px;overflow-wrap:anywhere}
+  .request-summary:empty{display:none}
+  .sign-clear{min-height:44px;min-width:64px;font-size:14px}
+  .card h2{font-size:20px}
+  label,.field-title{font-size:14px}
+  .field-title{font-weight:600;color:var(--ink-soft);margin-top:14px}
+  .sec-label{font-size:13px;color:var(--ink-soft)}
+  .card .desc,.lede,.notice,.foot{font-size:14px}
+  input,select,textarea{font-size:16px;min-height:44px}
+  .daycount,.daygrid .dh{font-size:13px}
+  .msg{font-size:15px;overflow-wrap:anywhere}
+  #request_form [hidden]{display:none!important}
+  @media(max-width:520px){.card{padding:22px 16px}.wrap{padding-inline:14px}.btn{font-size:16px}.opt{font-size:13px}}
+  @media(max-width:340px){.wrap{padding-inline:10px}.card{padding-inline:10px}.daygrid{gap:2px}.doc-pick label{padding-inline:12px}}
+  @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.btn:hover{transform:none}}
 </style>
 </head>
 <body>
@@ -228,56 +251,61 @@
 
   <!-- ============ 학생 신청 ============ -->
   <section id="view-req">
-    <div class="card">
+    <form class="card" id="request_form" novalidate>
       <h2>서류 신청</h2>
       <p class="desc">아래 정보를 입력하고 받을 서류를 선택해 주세요.</p>
+      <div id="r_errors" class="form-errors" role="alert" tabindex="-1" hidden></div>
+      <fieldset id="request_fields" class="request-fields">
 
       <div class="sec-label">신청자 정보</div>
-      <label>이름 <span class="req">*</span></label>
+      <label for="r_name">이름 <span class="req">*</span></label>
       <input id="r_name" placeholder="홍길동" autocomplete="name">
 
       <div class="grid2">
         <div>
-          <label>생년월일 <span class="req">*</span></label>
-          <input id="r_birth" type="date">
+          <label for="r_birth">생년월일 <span class="req">*</span></label>
+          <input id="r_birth" type="date" autocomplete="bday">
         </div>
         <div>
-          <label>연락처 <span class="req">*</span></label>
-          <input id="r_phone" placeholder="010-0000-0000" inputmode="tel" autocomplete="tel">
+          <label for="r_phone">연락처 <span class="req">*</span></label>
+          <input id="r_phone" type="tel" placeholder="010-0000-0000" inputmode="tel" autocomplete="tel">
         </div>
       </div>
 
-      <label>이메일 <span class="req">*</span></label>
-      <input id="r_email" placeholder="name@email.com" inputmode="email" autocomplete="email">
+      <label for="r_email">이메일 <span class="req">*</span></label>
+      <input id="r_email" type="email" placeholder="name@email.com" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false">
 
       <div class="sec-label">수강 정보</div>
-      <label>강좌명 <span class="req">*</span></label>
+      <label for="r_course">강좌명 <span class="req">*</span></label>
       <select id="r_course" onchange="onCourse()"></select>
       <div id="course-etc-wrap" style="display:none">
-        <label>강좌명 직접 입력 <span class="req">*</span></label>
+        <label for="r_course_etc">강좌명 직접 입력 <span class="req">*</span></label>
         <input id="r_course_etc" placeholder="강좌명을 입력해 주세요">
       </div>
 
-      <label>수강기간 <span class="req">*</span></label>
+      <div class="field-title">수강기간 <span class="req">*</span></div>
       <div class="grid2">
-        <div><input id="r_period_from" type="date" aria-label="수강 시작일"></div>
-        <div><input id="r_period_to" type="date" aria-label="수강 종료일"></div>
+        <div><label for="r_period_from">시작일</label><input id="r_period_from" type="date" aria-label="수강 시작일"></div>
+        <div><label for="r_period_to">종료일</label><input id="r_period_to" type="date" aria-label="수강 종료일"></div>
       </div>
 
       <div class="sec-label">받을 서류</div>
       <p class="desc" style="margin-top:0">복수 선택할 수 있습니다.</p>
-      <div class="doc-pick" id="docpick"></div>
+      <div class="doc-pick" id="docpick" tabindex="-1" role="group" aria-label="받을 서류"></div>
 
       <div id="extra"></div>
 
-      <label style="margin-top:20px">요청 메모 <span class="opt">(선택)</span></label>
+      <label for="r_memo" style="margin-top:20px">요청 메모 <span class="opt">(선택 · 2,000자 이내)</span></label>
       <textarea id="r_memo" placeholder="원하시는 발급(수령) 날짜나 기타 요청사항이 있으면 적어주세요. 예) 6월 30일까지 필요, 제출처 ○○회사"></textarea>
 
-      <button class="btn accent" id="r_submit" onclick="submitReq()">신청서 보내기</button>
-      <div class="msg" id="r_msg"></div>
-    </div>
+      </fieldset>
+      <div class="request-summary" id="request_summary" aria-live="polite"></div>
+      <button type="submit" class="btn accent" id="r_submit">신청서 보내기</button>
+      <div class="msg" id="r_msg" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></div>
+      <button type="button" class="ghost-btn" id="r_retry" hidden>접수 여부 확인 후 다시 신청 준비</button>
+    </form>
     <div class="foot">
-      주식회사 더박스 · 대표 정원철 · 755-86-01909<br>
+      더박스 어학원 · 대표 정원철 · 755-86-01909<br>
       대구광역시 중구 동성로 2, 7·8층 (협성빌딩)
     </div>
   </section>
@@ -314,7 +342,9 @@
   </section>
 </div>
 
+<script src="./form-rules.js"></script>
 <script>
+const RULES=window.THEBOX_CERT_RULES;
 /* ====== 설정 ====== */
 const GAS_URL = "https://script.google.com/macros/s/AKfycbzxy0o31Qx1No1CS5vheZZeaR0-YKJvXI9UNWO-HeW3CEUoiN0EltZPqPeCdUWbQjAI/exec";
 
@@ -353,23 +383,26 @@ Object.entries(DOCS).forEach(([k,v])=>{
     `<span>${v.label}</span>`;
   pick.appendChild(l);
 });
-function toggleDoc(cb){cb.closest('label').classList.toggle('sel',cb.checked);renderExtra();}
+function toggleDoc(cb){cb.closest('label').classList.toggle('sel',cb.checked);renderExtra();updateRequestSummary();}
 
 function renderExtra(){
   const sel=[...document.querySelectorAll('#docpick input:checked')].map(c=>c.value);
   const box=document.getElementById('extra');
-  box.innerHTML='';
-  sel.forEach(k=>{
-    const d=DOCS[k];
-    if(d.special==="attend"){box.appendChild(buildAttend());return;}
-    if(d.special==="hold"){box.appendChild(buildHold());return;}
+  Object.entries(DOCS).forEach(([k,d])=>{
+    const existing=box.querySelector(`[data-document="${k}"]`);
+    if(existing){existing.hidden=!sel.includes(k);return;}
+    if(!sel.includes(k))return;
+    if(d.special==="attend"){const block=buildAttend();block.dataset.document=k;box.appendChild(block);return;}
+    if(d.special==="hold"){const block=buildHold();block.dataset.document=k;box.appendChild(block);return;}
     if(!d.extra.length)return;
     const grp=document.createElement('div');
     grp.className='xblock';
+    grp.dataset.document=k;
     grp.innerHTML=`<div class="xhead">${d.label} 정보</div>`;
+    if(k==='receipt'){const hint=document.createElement('p');hint.className='desc';hint.textContent='결제정보를 알고 계시면 입력해 주세요. 모르는 항목은 담당자가 확인합니다.';grp.appendChild(hint);}
     d.extra.forEach(([lab,name,type])=>{
       const id=`x_${k}_${name}`;
-      grp.innerHTML+=`<label>${lab}</label><input id="${id}" type="${type||'text'}">`;
+      const label=document.createElement('label'),input=document.createElement('input');label.htmlFor=id;label.textContent=lab;input.id=id;input.type=type||'text';if(name==='amount')input.inputMode='numeric';grp.append(label,input);
     });
     box.appendChild(grp);
   });
@@ -381,23 +414,23 @@ function buildAttend(){
   attendSel=new Set();
   const grp=document.createElement('div');
   grp.className='xblock';
-  const now=new Date();
+  const [year,month]=RULES.seoulToday().split('-').map(Number);
   let opts='';
   for(let i=0;i<12;i++){
-    const d=new Date(now.getFullYear(),now.getMonth()-i,1);
-    const v=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
-    opts+=`<option value="${v}">${d.getFullYear()}년 ${d.getMonth()+1}월</option>`;
+    const d=new Date(Date.UTC(year,month-1-i,1));
+    const v=`${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}`;
+    opts+=`<option value="${v}">${d.getUTCFullYear()}년 ${d.getUTCMonth()+1}월</option>`;
   }
   grp.innerHTML=`<div class="xhead">출석확인서 정보</div>
-    <label>달력 월 <span class="req">*</span> <span class="opt">(월을 바꿔도 선택한 날짜가 유지됩니다)</span></label>
+    <label for="att_month">달력 월 <span class="req">*</span> <span class="opt">(월을 바꿔도 선택한 날짜가 유지됩니다)</span></label>
     <select id="att_month" onchange="renderDays()">${opts}</select>
     <div class="daywrap">
       <label>출석한 날짜 선택 <span class="req">*</span> <span class="opt">(여러 달·여러 날 선택)</span></label>
-      <div class="daygrid" id="daygrid"></div>
+      <div class="daygrid" id="daygrid" role="group" aria-label="출석 날짜 선택" tabindex="-1"></div>
       <div class="daycount" id="daycount" aria-live="polite"></div>
     </div>
-    <label>총 수업 횟수 <span class="req">*</span> <span class="opt">(출석률 계산용)</span></label>
-    <input id="att_total" type="number" min="1" placeholder="예) 12" oninput="updateCount()">`;
+    <label for="att_total">총 수업 횟수 <span class="req">*</span> <span class="opt">(출석률 계산용)</span></label>
+    <input id="att_total" type="number" min="1" step="1" inputmode="numeric" placeholder="예) 12" oninput="updateCount()"><p id="att_warning" class="notice" hidden></p>`;
   setTimeout(renderDays,0);
   return grp;
 }
@@ -428,13 +461,17 @@ function toggleDay(btn,dateKey){
   updateCount();
 }
 function updateCount(){
+  if(!document.getElementById('daycount'))return;
   const total=Number(document.getElementById('att_total')?.value||0);
   const cnt=attendSel.size;
   const months=new Set([...attendSel].map(date=>date.slice(0,7))).size;
   let rate='';
-  if(total>0)rate=` · 출석률 <b>${Math.round(cnt/total*100)}%</b>`;
+  if(Number.isSafeInteger(total)&&total>=cnt&&total>0)rate=` · 출석률 <b>${Math.round(cnt/total*100)}%</b>`;
   const monthCount=months?`<b>${months}</b>개월 · `:'';
   document.getElementById('daycount').innerHTML=`${monthCount}출석 <b>${cnt}</b>일 선택됨${rate}`;
+  const from=val('r_period_from'),to=val('r_period_to'),today=RULES.seoulToday();
+  const outside=[...attendSel].filter(day=>RULES.validDate(from)&&RULES.validDate(to)&&(day<from||day>to)).length,future=[...attendSel].filter(day=>day>today).length;
+  const warning=document.getElementById('att_warning');if(warning){warning.hidden=!outside&&!future;warning.textContent=`${outside?`수강기간 밖 날짜 ${outside}개. `:''}${future?`오늘 이후 날짜 ${future}개. `:''}선택한 날짜 그대로 접수되며, 발급 담당자가 출석부와 대조합니다.`;}
 }
 
 /* 홀딩신청서: 시작일·종료일(최대 3개월) + 안내문구 + 서명(이름 타이핑) */
@@ -443,13 +480,13 @@ function buildHold(){
   grp.className='xblock';
   grp.innerHTML=`<div class="xhead">수업 홀딩신청서 정보</div>
     <div class="grid2">
-      <div><label>홀딩 시작일 <span class="req">*</span></label>
+      <div><label for="x_hold_hold_from">홀딩 시작일 <span class="req">*</span></label>
         <input id="x_hold_hold_from" type="date" onchange="checkHold()"></div>
-      <div><label>홀딩 종료일 <span class="req">*</span></label>
+      <div><label for="x_hold_hold_to">홀딩 종료일 <span class="req">*</span></label>
         <input id="x_hold_hold_to" type="date" onchange="checkHold()"></div>
     </div>
     <div class="msg err" id="hold_warn" style="margin-top:6px"></div>
-    <label>사유</label>
+    <label for="x_hold_reason">사유</label>
     <input id="x_hold_reason" placeholder="예) 해외 출장, 건강 사유 등">
     <div class="notice">
       ※ 홀딩은 담당 선생님께 통지 후 승인이 된 부분만 처리가 가능합니다.<br>
@@ -457,7 +494,7 @@ function buildHold(){
     </div>
     <label>신청인 서명 <span class="req">*</span> <span class="opt">(아래 칸에 손가락이나 마우스로 서명해 주세요)</span></label>
     <div class="sign-pad-wrap">
-      <canvas id="hold_sign_pad" class="sign-pad"></canvas>
+      <canvas id="hold_sign_pad" class="sign-pad" aria-label="신청인 서명 입력 영역" role="img" tabindex="0"></canvas>
       <button type="button" class="sign-clear" onclick="clearSign()">지우기</button>
     </div>`;
   setTimeout(initSignPad,0);
@@ -465,12 +502,13 @@ function buildHold(){
 }
 
 /* 서명패드 */
-let signCtx=null, signDrawing=false, signHasInk=false;
+let requestAttempt=null;
+let signCtx=null, signDrawing=false, signHasInk=false, requestSending=false, requestUncertain=false;
 function initSignPad(){
   const cv=document.getElementById('hold_sign_pad');
   if(!cv)return;
-  const ratio=window.devicePixelRatio||1;
   const w=cv.offsetWidth, h=cv.offsetHeight;
+  const ratio=Math.min(window.devicePixelRatio||1,2,640/w);
   cv.width=w*ratio; cv.height=h*ratio;
   signCtx=cv.getContext('2d');
   signCtx.scale(ratio,ratio);
@@ -480,23 +518,27 @@ function initSignPad(){
   const pos=(e)=>{
     const r=cv.getBoundingClientRect();
     const t=e.touches?e.touches[0]:e;
-    return {x:t.clientX-r.left, y:t.clientY-r.top};
+    return {x:(t.clientX-r.left)*w/r.width, y:(t.clientY-r.top)*h/r.height};
   };
-  const start=(e)=>{e.preventDefault();signDrawing=true;const p=pos(e);signCtx.beginPath();signCtx.moveTo(p.x,p.y);};
+  const start=(e)=>{if(requestSending)return;e.preventDefault();signDrawing=true;if(e.pointerId!==undefined)cv.setPointerCapture?.(e.pointerId);const p=pos(e);signCtx.beginPath();signCtx.moveTo(p.x,p.y);};
   const move=(e)=>{if(!signDrawing)return;e.preventDefault();const p=pos(e);signCtx.lineTo(p.x,p.y);signCtx.stroke();signHasInk=true;};
   const end=()=>{signDrawing=false;};
-  cv.onmousedown=start; cv.onmousemove=move; window.addEventListener('mouseup',end);
-  cv.ontouchstart=start; cv.ontouchmove=move; cv.ontouchend=end;
+  if(window.PointerEvent){cv.onpointerdown=start;cv.onpointermove=move;cv.onpointerup=end;cv.onpointercancel=end;cv.onlostpointercapture=end;}
+  else{cv.onmousedown=start;cv.onmousemove=move;cv.onmouseup=end;cv.onmouseleave=end;cv.ontouchstart=start;cv.ontouchmove=move;cv.ontouchend=end;cv.ontouchcancel=end;}
 }
 function clearSign(){
-  if(!signCtx)return;
+  if(!signCtx||requestSending)return;
   const cv=document.getElementById('hold_sign_pad');
   signCtx.clearRect(0,0,cv.width,cv.height);
   signHasInk=false;
 }
 function getSignData(){
   if(!signHasInk)return '';
-  return document.getElementById('hold_sign_pad').toDataURL('image/png');
+  const cv=document.getElementById('hold_sign_pad'),out=document.createElement('canvas');
+  out.width=Math.min(500,cv.width);out.height=Math.round(cv.height*out.width/cv.width);out.getContext('2d').drawImage(cv,0,0,out.width,out.height);
+  let data=out.toDataURL('image/png');
+  if(data.length>30000){out.width=300;out.height=Math.round(cv.height*300/cv.width);out.getContext('2d').drawImage(cv,0,0,out.width,out.height);data=out.toDataURL('image/png');}
+  return data;
 }
 function checkHold(){
   const f=document.getElementById('x_hold_hold_from').value;
@@ -506,9 +548,7 @@ function checkHold(){
   if(!f||!t)return;
   if(t<f){w.textContent='종료일이 시작일보다 빠릅니다.';w.style.display='block';return;}
   // 3개월 초과 검사
-  const fd=new Date(f), limit=new Date(f);
-  limit.setMonth(limit.getMonth()+3);
-  if(new Date(t)>limit){
+  if(t>RULES.holdLimit(f)){
     w.textContent='최대 홀딩 기간은 3개월입니다.';
     w.style.display='block';
   }
@@ -516,8 +556,7 @@ function checkHold(){
 function holdExceeds(){
   const f=document.getElementById('x_hold_hold_from'),t=document.getElementById('x_hold_hold_to');
   if(!f||!t||!f.value||!t.value)return false;
-  const limit=new Date(f.value);limit.setMonth(limit.getMonth()+3);
-  return new Date(t.value)>limit || t.value<f.value;
+  return t.value>RULES.holdLimit(f.value) || t.value<f.value;
 }
 
 /* YYYY-MM-DD -> YYYY. MM. DD */
@@ -528,75 +567,68 @@ function fmtDate(s){
   return `${p[0]}. ${p[1]}. ${p[2]}`;
 }
 
-function submitReq(){
-  const name=val('r_name'),birth=val('r_birth'),phone=val('r_phone'),email=val('r_email');
-  const pFrom=val('r_period_from'),pTo=val('r_period_to');
-  let course=csel.value;
-  if(course==="기타")course=val('r_course_etc');
-  const sel=[...document.querySelectorAll('#docpick input:checked')].map(c=>c.value);
-  const msg=document.getElementById('r_msg');
-
-  if(!name||!birth||!phone||!email)return flash(msg,'err','이름·생년월일·연락처·이메일을 모두 입력해 주세요.');
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return flash(msg,'err','이메일 형식을 확인해 주세요.');
-  if(!csel.value)return flash(msg,'err','강좌명을 선택해 주세요.');
-  if(csel.value==="기타"&&!course)return flash(msg,'err','강좌명을 직접 입력해 주세요.');
-  if(!pFrom||!pTo)return flash(msg,'err','수강기간(시작일·종료일)을 선택해 주세요.');
-  if(pFrom>pTo)return flash(msg,'err','수강 종료일이 시작일보다 빠릅니다.');
-  if(!sel.length)return flash(msg,'err','받을 서류를 한 개 이상 선택해 주세요.');
-
-  const period=`${fmtDate(pFrom)} ~ ${fmtDate(pTo)}`;
-
-  const details={};
-  let attendBad=false, holdBad=false;
-  sel.forEach(k=>{
-    if(DOCS[k].special==="attend"){
-      const total=Number(document.getElementById('att_total').value||0);
-      const dl=[...attendSel].sort();
-      if(!dl.length||!total){attendBad=true;return;}
-      details['attend.month']=[...new Set(dl.map(date=>date.slice(0,7)))].join(',');
-      details['attend.days']=dl.join(',');
-      details['attend.count']=dl.length;
-      details['attend.total']=total;
-      details['attend.rate']=Math.round(dl.length/total*100);
-      return;
-    }
-    if(k==="hold"){
-      const hf=val('x_hold_hold_from'),ht=val('x_hold_hold_to'),
-            rs=val('x_hold_reason'),sg=getSignData();
-      if(!hf||!ht||!sg){holdBad=true;return;}
-      if(holdExceeds()){holdBad='exceed';return;}
-      details['hold.hold_from']=fmtDate(hf);
-      details['hold.hold_to']=fmtDate(ht);
-      details['hold.reason']=rs;
-      details['hold.sign']=sg;
-      return;
-    }
-    DOCS[k].extra.forEach(([lab,nm])=>{
-      const el=document.getElementById(`x_${k}_${nm}`);
-      if(el&&el.value){
-        const v=(el.type==='date')?fmtDate(el.value):el.value;
-        details[`${k}.${nm}`]=v;
-      }
-    });
-  });
-  if(attendBad)return flash(msg,'err','출석한 날짜와 총 수업 횟수를 입력해 주세요.');
-  if(holdBad==='exceed')return flash(msg,'err','최대 홀딩 기간은 3개월입니다.');
-  if(holdBad)return flash(msg,'err','홀딩 시작일·종료일·신청인 서명을 입력해 주세요.');
-
-  const payload={action:"request",name,birth:fmtDate(birth),phone,email,course,period,
-    docs:sel.map(k=>DOCS[k].label).join(", "),
-    docKeys:sel.join(","),
-    details:JSON.stringify(details),
-    memo:val('r_memo')};
-
-  const btn=document.getElementById('r_submit');
-  btn.disabled=true;btn.innerHTML='<span class="spin"></span>보내는 중…';
-  post(payload).then(r=>{
-    if(r.ok){flash(msg,'ok','신청이 접수되었습니다. 확인 후 이메일로 보내드릴게요.');resetForm();}
-    else flash(msg,'err',r.error||'전송에 실패했습니다.');
-  }).catch(()=>flash(msg,'err','네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'))
-    .finally(()=>{btn.disabled=false;btn.textContent='신청서 보내기';});
+function requestDraft(){
+  const optional=id=>document.getElementById(id)?.value.trim()||'';
+  return {name:val('r_name'),birth:val('r_birth'),phone:val('r_phone'),email:val('r_email'),course:csel.value==='기타'?val('r_course_etc'):csel.value,customCourse:csel.value==='기타',from:val('r_period_from'),to:val('r_period_to'),docs:[...document.querySelectorAll('#docpick input:checked')].map(input=>input.value),dates:[...attendSel].sort(),total:optional('att_total'),receipt:{amount:optional('x_receipt_amount'),date:optional('x_receipt_pay_date'),method:optional('x_receipt_method')},hold:{from:optional('x_hold_hold_from'),to:optional('x_hold_hold_to'),reason:optional('x_hold_reason'),signature:signHasInk?'signed':''},memo:val('r_memo')};
 }
+let requestValidated=false;
+function showRequestIssues(issues,focus=false){
+  const form=document.getElementById('request_form'),summary=document.getElementById('r_errors');
+  form.querySelectorAll('[data-request-error]').forEach(element=>{element.removeAttribute('aria-invalid');element.removeAttribute('aria-describedby');element.removeAttribute('data-request-error');});
+  form.querySelectorAll('.field-error').forEach(element=>element.hidden=true);
+  summary.replaceChildren();summary.hidden=!issues.length;
+  if(!issues.length)return;
+  const heading=document.createElement('strong');heading.textContent=`입력 내용을 확인해 주세요 · ${issues.length}개 항목`;summary.appendChild(heading);
+  const list=document.createElement('ul');summary.appendChild(list);
+  issues.forEach(issue=>{
+    const element=document.getElementById(issue.field);if(!element)return;
+    const errorId=issue.field+'_error';let note=document.getElementById(errorId);
+    if(!note){note=document.createElement('p');note.id=errorId;note.className='field-error';element.insertAdjacentElement('afterend',note);}
+    note.textContent=issue.message;note.hidden=false;element.setAttribute('aria-invalid','true');element.setAttribute('aria-describedby',errorId);element.setAttribute('data-request-error','true');
+    const item=document.createElement('li'),link=document.createElement('a');link.href='#'+issue.field;link.textContent=issue.message;link.onclick=event=>{event.preventDefault();element.focus();element.scrollIntoView({block:'center'});};item.appendChild(link);list.appendChild(item);
+  });
+  if(focus){const first=document.getElementById(issues[0].field);first?.focus();first?.scrollIntoView({block:'center'});}
+}
+function updateRequestSummary(){
+  const draft=requestDraft();
+  document.getElementById('request_summary').textContent=draft.docs.length?`${draft.docs.map(key=>DOCS[key]?.label||'서류').join(' · ')} / 받을 이메일: ${draft.email||'입력해 주세요'}`:'';
+  if(requestValidated)showRequestIssues(RULES.issues(draft));
+}
+async function submitReq(){
+  if(requestSending||requestUncertain)return;
+  const draft=requestDraft(),issues=RULES.issues(draft),msg=document.getElementById('r_msg');
+  requestValidated=true;showRequestIssues(issues,true);if(issues.length)return;
+  const details={};
+  draft.docs.forEach(key=>{
+    if(key==='attend'){
+      details['attend.month']=[...new Set(draft.dates.map(day=>day.slice(0,7)))].join(',');details['attend.days']=draft.dates.join(',');details['attend.count']=draft.dates.length;details['attend.total']=Number(draft.total);details['attend.rate']=Math.round(draft.dates.length/Number(draft.total)*100);
+    }else if(key==='hold'){
+      details['hold.hold_from']=fmtDate(draft.hold.from);details['hold.hold_to']=fmtDate(draft.hold.to);details['hold.reason']=draft.hold.reason;details['hold.sign']=getSignData();
+    }else DOCS[key].extra.forEach(([label,name])=>{const input=document.getElementById(`x_${key}_${name}`);if(input?.value.trim())details[`${key}.${name}`]=name==='amount'?String(RULES.money(input.value)):input.type==='date'?fmtDate(input.value):input.value.trim();});
+  });
+  if(JSON.stringify(details).length>45000){showRequestIssues([{field:draft.docs.includes('hold')?'hold_sign_pad':'daygrid',message:'상세정보가 너무 큽니다. 서명을 지우고 간단히 다시 입력해 주세요.'}],true);return;}
+  const payload={action:'request',name:draft.name,birth:fmtDate(draft.birth),phone:draft.phone,email:draft.email,course:draft.course,period:`${fmtDate(draft.from)} ~ ${fmtDate(draft.to)}`,docs:draft.docs.map(key=>DOCS[key].label).join(', '),docKeys:draft.docs.join(','),details:JSON.stringify(details),memo:draft.memo};
+  const fingerprint=JSON.stringify(payload);
+  if(!requestAttempt||requestAttempt.fingerprint!==fingerprint)requestAttempt={fingerprint,id:crypto.randomUUID()};
+  payload.requestId=requestAttempt.id;
+  const button=document.getElementById('r_submit'),fieldset=document.getElementById('request_fields'),retry=document.getElementById('r_retry');
+  requestSending=true;button.disabled=true;fieldset.disabled=true;retry.hidden=true;document.getElementById('request_form').setAttribute('aria-busy','true');button.innerHTML='<span class="spin"></span>보내는 중…';flash(msg,'','');
+  try{
+    const result=await post(payload);
+    if(result.ok){requestAttempt=null;resetForm();flash(msg,'ok','신청이 접수되었습니다. 확인 후 이메일로 보내드릴게요.');}
+    else flash(msg,'err',result.error||'접수되지 않았습니다. 입력 내용을 확인한 뒤 다시 보내 주세요.');
+  }catch{
+    requestUncertain=true;retry.hidden=false;flash(msg,'err','접수 결과를 확인하지 못했습니다. 입력은 유지했습니다. 중복 신청을 피하려면 다시 보내기 전에 더박스 어학원에 접수 여부를 문의해 주세요. 입력을 고쳐도 이미 접수된 신청이 변경되지는 않습니다.');
+  }finally{
+    requestSending=false;fieldset.disabled=false;button.disabled=requestUncertain;button.textContent=requestUncertain?'접수 여부 확인 필요':'신청서 보내기';document.getElementById('request_form').setAttribute('aria-busy','false');msg.focus();msg.scrollIntoView({block:'center'});
+  }
+}
+document.getElementById('request_form').addEventListener('submit',event=>{event.preventDefault();void submitReq();});
+document.getElementById('request_form').addEventListener('input',()=>{updateCount();updateRequestSummary();const msg=document.getElementById('r_msg');if(msg.classList.contains('ok'))flash(msg,'','');});
+document.getElementById('request_form').addEventListener('change',updateRequestSummary);
+document.getElementById('r_retry').addEventListener('click',()=>{requestUncertain=false;document.getElementById('r_retry').hidden=true;document.getElementById('r_submit').disabled=false;document.getElementById('r_submit').textContent='신청서 보내기';flash(document.getElementById('r_msg'),'err','접수되지 않았음을 확인했다면 내용을 확인한 뒤 신청서 보내기를 눌러 주세요.');document.getElementById('r_submit').focus();});
+document.getElementById('r_birth').max=RULES.seoulToday();
+
 function resetForm(){
   ['r_name','r_birth','r_phone','r_email','r_period_from','r_period_to','r_course_etc','r_memo']
     .forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
@@ -605,6 +637,7 @@ function resetForm(){
   document.querySelectorAll('#docpick input').forEach(c=>c.checked=false);
   document.querySelectorAll('#docpick label').forEach(l=>l.classList.remove('sel'));
   document.getElementById('extra').innerHTML='';
+  attendSel=new Set();signCtx=null;signHasInk=false;signDrawing=false;requestValidated=false;showRequestIssues([]);updateRequestSummary();
 }
 
 /* ====== 관리자 ====== */
@@ -759,11 +792,12 @@ function flash(el,cls,txt){el.className='msg '+cls;el.textContent=txt;}
 
 /* CORS-safe POST: text/plain 으로 보내 사전요청(preflight) 회피 */
 function post(data){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
   return fetch(GAS_URL,{
     method:'POST',
     headers:{'Content-Type':'text/plain;charset=utf-8'},
-    body:JSON.stringify(data)
-  }).then(r=>r.json());
+    body:JSON.stringify(data),signal:controller.signal
+  }).then(async response=>{if(!response.ok)throw new Error('접수 서버 응답 오류');const result=await response.json();if(!result||typeof result.ok!=='boolean')throw new Error('접수 응답을 확인하지 못했습니다.');return result;}).finally(()=>clearTimeout(timer));
 }
 </script>
 </body>
