@@ -247,11 +247,6 @@
     <div class="lede">필요한 서류를 신청하면 확인 후 이메일로 보내드립니다.</div>
   </header>
 
-  <div class="tabs">
-    <button id="tab-req" class="on" onclick="show('req')">서류 신청</button>
-    <a id="tab-adm" href="https://thebox-academy.vercel.app/academy/documents" target="_blank" rel="noopener noreferrer">관리자 앱</a>
-  </div>
-
   <!-- ============ 학생 신청 ============ -->
   <section id="view-req">
     <form class="card" id="request_form" novalidate>
@@ -812,12 +807,6 @@ function issue(rowIndex,btn){
 }
 
 /* ====== 공통 ====== */
-function show(v){
-  document.getElementById('view-req').style.display=v==='req'?'block':'none';
-  document.getElementById('view-adm').style.display=v==='adm'?'block':'none';
-  document.getElementById('tab-req').classList.toggle('on',v==='req');
-  document.getElementById('tab-adm').classList.toggle('on',v==='adm');
-}
 function val(id){return document.getElementById(id).value.trim();}
 function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 function flash(el,cls,txt){el.className='msg '+cls;el.textContent=txt;}
