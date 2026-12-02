@@ -38,6 +38,11 @@ module.exports=async function handler(request,response){
   const complete=topic?.topicVersion==="topic-v4.3"?Boolean(topic.page1&&topic.page2):Boolean(topic?.session1&&topic?.session2);
   if(!topic||topic.quality?.status!=="approved"||!/^\d{4}-\d{2}-\d{2}$/.test(topic.date||"")||!complete){json(response,400,{error:{type:"invalid_topic",message:"승인된 완성 토픽만 공개할 수 있습니다."}});return}
   if(!isPublicTopicDate(topic.date)){json(response,400,{error:{type:"publication_not_open",message:`멤버 공개는 ${PUBLIC_START_DATE}부터 가능합니다.`}});return}
-  try{json(response,200,await Topics.publishTopic(topic))}catch(error){Topics.recordFailure("publish-topic",error);json(response,502,{error:{type:"shared_topic_store_failed",message:"공유 토픽 저장에 실패했습니다."}})}
+  try{
+    // An older copy (another browser that never received the latest edits) must not replace what members see.
+    const latest=await Topics.latestTopicUpdate(topic.date);
+    if(latest&&String(topic.updatedAt||"")<latest){json(response,409,{error:{type:"stale_topic",message:"이 컴퓨터의 토픽이 서버에 있는 최신본보다 오래되어 멤버 화면에 보내지 않았습니다. 새로고침해 최신본을 받은 뒤 다시 시도해 주세요.",latestUpdatedAt:latest}});return}
+    json(response,200,await Topics.publishTopic(topic))
+  }catch(error){Topics.recordFailure("publish-topic",error);json(response,502,{error:{type:"shared_topic_store_failed",message:"공유 토픽 저장에 실패했습니다."}})}
 };
 module.exports=withAppEvents("admin.published_topics",module.exports);
