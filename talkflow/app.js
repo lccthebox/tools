@@ -1310,6 +1310,7 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
     let response,payload;
     try{response=await timedFetch("/api/talkflow/published-topics",{method:"PUT",credentials:"same-origin",headers:{"content-type":"application/json","x-talkflow-request":"app"},body:JSON.stringify({topic})});payload=await response.json().catch(()=>({}))}
     catch{if(announce)notify("공유 저장소 응답이 없어 동기화하지 못했습니다. 잠시 후 다시 시도해 주세요.",true);return false}
+    if(response.status===409&&payload.error?.type==="stale_topic"){if(announce)notify(payload.error.message,true);return"stale"}
     if(!response.ok){if(announce)notify(payload.error?.message||"공유 토픽 저장에 실패했습니다.",true);return false}
     topic.publishedAt=payload.publishedAt;if(announce)saveTopics("캘린더 승인 토픽을 멤버·인쇄 화면에 동기화했습니다.");return true;
   }
@@ -1318,9 +1319,10 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
     if(!aiServerState.authenticated)return;
     const dates=Object.values(topics).filter(topic=>topic?.topicVersion==="topic-v4.3"&&topic.quality?.status==="approved"&&topic.date?.startsWith(monthPrefix())).map(topic=>topic.date);
     if(!dates.length)return;
-    const results=await Promise.all(dates.map(date=>publishTopic(date,{announce:false})));
-    if(results.some(Boolean))saveTopics(`${results.filter(Boolean).length}개의 승인 토픽을 멤버·인쇄 화면에 동기화했습니다.`);
-    if(results.some(result=>!result))notify("일부 승인 토픽을 공용 인쇄 데이터에 동기화하지 못했습니다.",true);
+    const results=await Promise.all(dates.map(date=>publishTopic(date,{announce:false}))),sent=results.filter(result=>result===true).length,stale=results.filter(result=>result==="stale").length;
+    if(sent)saveTopics(`${sent}개의 승인 토픽을 멤버·인쇄 화면에 동기화했습니다.`);
+    if(stale)notify(`이 컴퓨터의 토픽 ${stale}개가 서버 최신본보다 오래되어 멤버 화면에 보내지 않았습니다. 새로고침해 최신본을 받아 주세요.`,true);
+    if(results.some(result=>result===false))notify("일부 승인 토픽을 공용 인쇄 데이터에 동기화하지 못했습니다.",true);
   }
   async function deleteTopic(){
     const topic=current();
@@ -1378,7 +1380,9 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
   }
   function mergeIncomingTopics(incoming){
     if(!incoming||typeof incoming!=="object"||Array.isArray(incoming))throw new Error("topics 객체가 없습니다.");
-    const next=clone(topics);for(const [date,topic] of Object.entries(incoming)){if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error(`잘못된 날짜: ${date}`);if(topic?.date!==date)throw new Error(`${date}: 토픽 날짜가 일치하지 않습니다.`);const result=validateTopic(topic,{...next,[date]:topic});if(result.score===0&&!isRecoverableFailedTopic(topic))throw new Error(`${date}: 필수 구조가 누락되었습니다.`);next[date]=topic}return next;
+    const next=clone(topics);for(const [date,topic] of Object.entries(incoming)){if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error(`잘못된 날짜: ${date}`);if(topic?.date!==date)throw new Error(`${date}: 토픽 날짜가 일치하지 않습니다.`);const result=validateTopic(topic,{...next,[date]:topic});if(result.score===0&&!isRecoverableFailedTopic(topic))throw new Error(`${date}: 필수 구조가 누락되었습니다.`);
+      // A Gist or file may be older than this computer; keep the newer local topic (12/2: an old Gist could replace December topics).
+      if(next[date]?.updatedAt&&String(next[date].updatedAt)>String(topic.updatedAt||''))continue;next[date]=topic}return next;
   }
   function importJson(file){
     const reader=new FileReader();reader.onload=()=>{

@@ -46,7 +46,7 @@ async function managerTopicViews(month){const {serviceKey}=configuration();retur
 
 function publishableTopic(topic){
   const copy=value=>JSON.parse(JSON.stringify(value??null));
-  if(topic.topicVersion==="topic-v4.3")return{id:String(topic.id||""),date:String(topic.date||""),topicVersion:"topic-v4.3",title:copy(topic.title),category:copy(topic.category),generationEngine:String(topic.generationEngine||""),page1:copy(topic.page1),page2:copy(topic.page2)};
+  if(topic.topicVersion==="topic-v4.3")return{id:String(topic.id||""),date:String(topic.date||""),topicVersion:"topic-v4.3",updatedAt:String(topic.updatedAt||""),title:copy(topic.title),category:copy(topic.category),generationEngine:String(topic.generationEngine||""),page1:copy(topic.page1),page2:copy(topic.page2)};
   return{id:String(topic.id||""),date:String(topic.date||""),title:copy(topic.title),category:copy(topic.category),style:String(topic.style||""),generationEngine:String(topic.generationEngine||""),session1:{story:copy(topic.session1?.story),easyTalk:copy(topic.session1?.easyTalk||[]),realTalk:copy(topic.session1?.realTalk||[]),expressions:copy(topic.session1?.expressions||[]),quickVote:copy(topic.session1?.quickVote)},session2:{reset:copy(topic.session2?.reset),activity:copy(topic.session2?.activity),groupResult:copy(topic.session2?.groupResult),thinkHarder:copy(topic.session2?.thinkHarder),finalQuestion:copy(topic.session2?.finalQuestion)}};
 }
 
@@ -54,6 +54,16 @@ async function publishTopic(topic){
   const {serviceKey}=configuration(),published=publishableTopic(TopicV4.migrateLegacyRmTopic(topic)),publishedAt=new Date().toISOString();
   await supabaseRequest("talkflow_published_topics?on_conflict=date",{key:serviceKey,method:"POST",prefer:"resolution=merge-duplicates,return=representation",body:{date:published.date,topic:published,published_at:publishedAt}});
   return{publishedAt};
+}
+
+// Newest known edit time of a date: the admin backup (saved by the browser that edits) and the published copy.
+async function latestTopicUpdate(date){
+  const {serviceKey}=configuration(),day=encodeURIComponent(date);
+  const [backups,published]=await Promise.all([
+    supabaseRequest(`talkflow_admin_topic_backups?date=eq.${day}&select=topic`,{key:serviceKey,method:"GET",retries:1}),
+    supabaseRequest(`talkflow_published_topics?date=eq.${day}&select=topic`,{key:serviceKey,method:"GET",retries:1})
+  ]);
+  return[...(Array.isArray(backups)?backups:[]),...(Array.isArray(published)?published:[])].map(row=>String(row?.topic?.updatedAt||"")).filter(Boolean).sort().at(-1)||"";
 }
 
 async function deletePublishedTopic(date){
@@ -94,4 +104,4 @@ async function boardTopic(date){
   return JSON.parse(JSON.stringify(topic));
 }
 
-module.exports={configuration,listAdminTopicBackups,saveAdminTopicBackups,deleteAdminTopicBackups,memberLogin,memberHandoff,memberTopics,memberProgress,memberTopicView,managerTopicViews,publishableTopic,publishTopic,deletePublishedTopic,deleteLegacyPublishedTopics,boardTopic,recordFailure,__test:{supabaseRequest,recordFailure}};
+module.exports={configuration,listAdminTopicBackups,saveAdminTopicBackups,deleteAdminTopicBackups,memberLogin,memberHandoff,memberTopics,memberProgress,memberTopicView,managerTopicViews,publishableTopic,publishTopic,latestTopicUpdate,deletePublishedTopic,deleteLegacyPublishedTopics,boardTopic,recordFailure,__test:{supabaseRequest,recordFailure}};
