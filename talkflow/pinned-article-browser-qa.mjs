@@ -131,6 +131,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 let sourceRequests = 0;
 let generationRequests = 0;
 let reviewRequests = 0;
+let checkRequests = 0;
 const reviewScores = [];
 let resolveNextSourceRequest = null;
 let nextInvalidContentMode = "";
@@ -159,6 +160,7 @@ try {
   await page.route("**/api/talkflow/messages/**", async route => {
     const body = route.request().postDataJSON();
     // Self-review (2026-11-12): the reviewer passes this draft, so no rewrite follows.
+    if (body.tools?.[0]?.name === "submit_topic_v43_review_check") { checkRequests += 1; const items = JSON.parse(body.messages[0].content).items; await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ checks: items.map(item => ({ id: item.id, reason: "real", real: true })) }) }] }) }); return; }
     if (body.tools?.[0]?.name === "submit_topic_v43_review") { reviewRequests += 1; const majors = reviewScores.length ? reviewScores.shift() : 0; if (majors === "fail") { await route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: { type: "network_error", message: "down" } }) }); return; } const draft = JSON.parse(body.messages[0].content).draft, issues = Array.from({ length: majors }, () => ({ location: "page1.story", quote: draft.page1.story.en.slice(0, 30), message: `Make the limit realistic (${majors}).`, severity: "major" })); if (majors) issues.push({ location: "page1.title", quote: draft.page1.title.en, message: "Only a preference.", severity: "polish" }); await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ issues }) }] }) }); return; }
     generationRequests += 1;
     const tool = body.tools?.[0]?.name;

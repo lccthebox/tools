@@ -1121,9 +1121,15 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
   // the automatic checks, the model scores it like the editor; below 96 it is rewritten with the reviewer's notes
   // (at most twice) and the best-scoring version is kept. A failed review or rewrite keeps the draft already made.
   const SELF_REVIEW_ROUNDS=2;
+  // Second look at the issues that cost points. When it fails the stricter, unchecked review is kept.
+  async function checkedReview(draft,review,modelId){
+    if(!TopicV4.reviewCheckItems(review.issues).length)return review;
+    try{return TopicV4.applyReviewCheck(review,await AiClient.generate({model:modelId,max_tokens:1500,messages:[{role:"user",content:JSON.stringify(TopicV4.buildReviewCheckPayload({draft,items:review.issues}))}],tools:[TopicV4.REVIEW_CHECK_TOOL],tool_choice:{type:"tool",name:TopicV4.REVIEW_CHECK_TOOL.name}}))}
+    catch(error){console.warn("Self-review check skipped",error?.message||error);return review}
+  }
   async function requestSelfReview(draft,modelId){
     // Three reviews at once; a failed one is left out and the middle score is kept.
-    const once=async()=>TopicV4.parseReviewResponse(await AiClient.generate({model:modelId,max_tokens:2500,messages:[{role:"user",content:JSON.stringify(TopicV4.buildReviewPayload({draft}))}],tools:[TopicV4.REVIEW_TOOL],tool_choice:{type:"tool",name:TopicV4.REVIEW_TOOL.name}}),draft);
+    const once=async()=>checkedReview(draft,TopicV4.parseReviewResponse(await AiClient.generate({model:modelId,max_tokens:2500,messages:[{role:"user",content:JSON.stringify(TopicV4.buildReviewPayload({draft}))}],tools:[TopicV4.REVIEW_TOOL],tool_choice:{type:"tool",name:TopicV4.REVIEW_TOOL.name}}),draft),modelId);
     const results=await Promise.allSettled(Array.from({length:TopicV4.REVIEW_RUNS},once)),reviews=results.filter(item=>item.status==="fulfilled").map(item=>item.value);
     if(!reviews.length)throw results[0].reason;return TopicV4.combineReviews(reviews);
   }
