@@ -182,12 +182,41 @@ function selectArticle(articles, now, options) {
   return leastUsedCategory.filter(article => Number(publisherCounts[article.publisher] || 0) === lowestPublisherCount).sort((left, right) => selectionScore(right, usedCategories, categoryCounts, now) - selectionScore(left, usedCategories, categoryCounts, now))[0] || null;
 }
 
-async function latestArticle(fetchImpl = fetch, now = Date.now(), input = []) {
+async function loadArticles(fetchImpl, now) {
   if (!cache.articles || cache.expiresAt <= now) {
     const results = await Promise.allSettled(FEEDS.map(feed => fetchFeed(feed, fetchImpl)));
     cache.articles = results.flatMap(result => result.status === "fulfilled" ? result.value : []).sort((left, right) => Date.parse(right.publishedAt) - Date.parse(left.publishedAt));
     cache.expiresAt = now + CACHE_MS;
   }
+  return cache.articles;
+}
+
+function publicArticle(candidate) {
+  return Object.freeze({ publisher: candidate.publisher, category: candidate.category, title: candidate.title, titleKey: candidate.titleKey, subjectKey: candidate.subjectKey, url: candidate.url, excerpt: candidate.excerpt, popularityScore: candidate.popularityScore || 0, publishedAt: candidate.publishedAt });
+}
+
+// Feed links carry tracking queries (BBC adds ?at_medium=RSS), so a pasted address is matched on host and path.
+function articleAddress(value) {
+  const safe = safeUrl(value);
+  if (!safe) return "";
+  const url = new URL(safe);
+  return `${url.hostname.replace(/^www\./, "")}${url.pathname.replace(/\/+$/, "")}`.toLowerCase();
+}
+
+// 12/15: the operator wanted two specific Articles the repeat filters kept skipping. A pinned Article is
+// looked up only inside the RSS pool (no arbitrary page is fetched) and still has to pass the sensitive-term filter.
+async function pinnedArticle(fetchImpl = fetch, now = Date.now(), value = "") {
+  const address = articleAddress(value);
+  if (!address) throw Object.assign(new Error("rss_pinned_invalid"), { code: "rss_pinned_invalid" });
+  const articles = await loadArticles(fetchImpl, now);
+  const candidate = articles.find(article => isRecent(article, now) && articleAddress(article.url) === address);
+  if (!candidate) throw Object.assign(new Error("rss_pinned_not_found"), { code: "rss_pinned_not_found" });
+  if (!isSuitable(candidate)) throw Object.assign(new Error("rss_pinned_unsuitable"), { code: "rss_pinned_unsuitable" });
+  return publicArticle(candidate);
+}
+
+async function latestArticle(fetchImpl = fetch, now = Date.now(), input = []) {
+  await loadArticles(fetchImpl, now);
   const options = normalizeOptions(input);
   const candidate = selectArticle(cache.articles, now, options);
   if (!candidate) {
@@ -195,7 +224,7 @@ async function latestArticle(fetchImpl = fetch, now = Date.now(), input = []) {
     error.code = options.preferredCategories.length ? "rss_category_unavailable" : "rss_unavailable";
     throw error;
   }
-  return Object.freeze({ publisher: candidate.publisher, category: candidate.category, title: candidate.title, titleKey: candidate.titleKey, subjectKey: candidate.subjectKey, url: candidate.url, excerpt: candidate.excerpt, popularityScore: candidate.popularityScore || 0, publishedAt: candidate.publishedAt });
+  return publicArticle(candidate);
 }
 
 function clearCache() {
@@ -203,4 +232,4 @@ function clearCache() {
   cache.expiresAt = 0;
 }
 
-module.exports = { ARTICLE_WINDOW_MS, FEEDS, articleIdentity, clearCache, latestArticle, parseRss, safeUrl, selectArticle };
+module.exports = { ARTICLE_WINDOW_MS, FEEDS, articleIdentity, clearCache, latestArticle, parseRss, pinnedArticle, safeUrl, selectArticle };

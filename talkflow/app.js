@@ -846,7 +846,7 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
     if(["failed","interrupted"].includes(t.operatorStatus?.generationStatus)||t.generatedConversation&&![TopicV4.VERSION,Simple.VERSION,Generation.VERSION].includes(t.generationEngine))return dailyNav(t,"admin")+generationBlocked(t,true);
     if(t.generationEngine===TopicV4.VERSION){
       const evaluation=TopicV4.evaluate(t),state=evaluation.ready?"사용 가능":"확인 필요",issues=evaluation.issues.map(item=>`<li class="${item.severity}"><strong>${esc(item.location)}</strong><span>${esc(item.message)}</span></li>`).join("");
-      return `${dailyNav(t,"admin")}<section class="simple-review-status ${evaluation.ready?"is-ready":"has-errors"}"><p class="eyebrow">THE BOX TOPIC V4.3</p><h2>${state}</h2>${issues?`<ul class="issue-list">${issues}</ul>`:"<p>v4.3 콘텐츠·소재 분리·인쇄 계약을 통과했습니다.</p>"}</section>${renderSelfReview(t)}${renderTopicCriteria(t,evaluation)}${renderV43ReviewCard(t)}<section class="operator-review simple-operator-review"><div class="review-heading"><div><p class="eyebrow">승인 전 확인</p><h2>A4 첫 장 + Article</h2></div></div>${renderReviewArticleSource(t.page2?.source)}<button class="review-preview-grid" data-preview-modal aria-label="오늘의 토픽 A4 두 페이지 크게 보기">${renderTopicV4Handout(t)}</button></section>${renderV43Editor(t)}<section class="review-actions simple-review-actions"><button class="button secondary" data-v41-regenerate="page1">첫 장 다시 생성</button><button class="button secondary" data-v41-regenerate="page2">Article 다시 생성</button><button class="button secondary" data-action="regenerate-v2">전체 다시 생성</button><button class="button secondary" data-open="${t.date}:print" ${evaluation.ready?"":"disabled"}>미리보기</button><button class="button primary approve-button" data-action="approve-save" ${evaluation.ready?"":"disabled aria-disabled=\"true\""}>승인하고 저장</button>${t.quality?.status==="approved"?`<button class="button primary" data-publish-topic="${t.date}">멤버에게 공개</button>`:""}<button class="button danger" data-action="delete">삭제</button></section><dialog class="a4-preview-dialog"><button class="dialog-close" data-preview-close>닫기</button><div>${renderTopicV4Handout(t)}</div></dialog><details class="advanced-editor"><summary>생성 데이터</summary><pre>${esc(JSON.stringify(t,null,2))}</pre></details>`;
+      return `${dailyNav(t,"admin")}<section class="simple-review-status ${evaluation.ready?"is-ready":"has-errors"}"><p class="eyebrow">THE BOX TOPIC V4.3</p><h2>${state}</h2>${issues?`<ul class="issue-list">${issues}</ul>`:"<p>v4.3 콘텐츠·소재 분리·인쇄 계약을 통과했습니다.</p>"}</section>${renderSelfReview(t)}${renderTopicCriteria(t,evaluation)}${renderV43ReviewCard(t)}<section class="operator-review simple-operator-review"><div class="review-heading"><div><p class="eyebrow">승인 전 확인</p><h2>A4 첫 장 + Article</h2></div></div>${renderReviewArticleSource(t.page2?.source)}<button class="review-preview-grid" data-preview-modal aria-label="오늘의 토픽 A4 두 페이지 크게 보기">${renderTopicV4Handout(t)}</button></section>${renderV43Editor(t)}<section class="pinned-article"><label for="pinned-article-url">2부 기사 주소 지정 <span>선택</span></label><input id="pinned-article-url" type="url" inputmode="url" autocomplete="off" placeholder="https://… 기사 주소를 붙여넣고 'Article 다시 생성'을 누르세요"><p>비워 두면 자동으로 고릅니다. 기사 목록에 있는 최근 기사만 쓸 수 있고, 지정한 기사는 겹침 검사를 건너뜁니다.</p></section><section class="review-actions simple-review-actions"><button class="button secondary" data-v41-regenerate="page1">첫 장 다시 생성</button><button class="button secondary" data-v41-regenerate="page2">Article 다시 생성</button><button class="button secondary" data-action="regenerate-v2">전체 다시 생성</button><button class="button secondary" data-open="${t.date}:print" ${evaluation.ready?"":"disabled"}>미리보기</button><button class="button primary approve-button" data-action="approve-save" ${evaluation.ready?"":"disabled aria-disabled=\"true\""}>승인하고 저장</button>${t.quality?.status==="approved"?`<button class="button primary" data-publish-topic="${t.date}">멤버에게 공개</button>`:""}<button class="button danger" data-action="delete">삭제</button></section><dialog class="a4-preview-dialog"><button class="dialog-close" data-preview-close>닫기</button><div>${renderTopicV4Handout(t)}</div></dialog><details class="advanced-editor"><summary>생성 데이터</summary><pre>${esc(JSON.stringify(t,null,2))}</pre></details>`;
     }
     if(t.generationEngine===Simple.VERSION){
       const evaluation=Simple.evaluate(t,Object.values(topics)),state=evaluation.blockers.length?"생성 실패":evaluation.issues.length?"확인 필요":"사용 가능";
@@ -1057,18 +1057,25 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
     const source=TopicV4.sourceReference(request.articleSource);if(!source)throw Object.assign(new Error("Article 원문을 찾지 못했습니다."),{stage:"plan",type:"generation_error"});
     return{star:generationTopic(request).selectedStar,articleTitle:String(source.title||"").trim(),articleCategory:String(source.category||"").trim(),page2Premise:`A balanced everyday conversation about ${String(source.subjectKey||source.titleKey||source.title||"").trim()}.`}
   }
-  async function articlePlanForRetainedPage(previous,request,modelId){
+  // Returns the pinned Article, null when the field is empty, or false when the address could not be used (already notified).
+  async function pinnedArticleFromInput(input){
+    const value=String(input?.value||"").trim();if(!value)return null;
+    try{const article=normalizeArticleSource(await AiClient.pinnedArticle(value));if(!article)throw new Error("기사 정보를 읽지 못했습니다.");return article}
+    catch(error){notify(`기사 지정 실패: ${error?.message||"기사 주소를 확인해 주세요."}`,true);input?.focus?.();return false}
+  }
+  async function articlePlanForRetainedPage(previous,request,modelId,pinnedSource=null){
     let candidate=request,lastValidation=null;
-    for(let attempt=0;attempt<2;attempt++){
+    for(let attempt=0;attempt<(pinnedSource?1:2);attempt++){
       // The kept Page 1 category is excluded so the new Article cannot land in the same category.
-      candidate=await ensureArticleSource({...candidate,articleSource:null,page1Category:previous?.page1?.category||candidate.page1Category});
+      // A pinned Article is the operator's own choice, so it skips the automatic pick and its repeat checks.
+      candidate=pinnedSource?normalizeGenerationRequest({...candidate,articleSource:pinnedSource}):await ensureArticleSource({...candidate,articleSource:null,page1Category:previous?.page1?.category||candidate.page1Category});
       // Page 1 is kept as-is, so the plan must keep its star instead of the date's next one.
       const retainedStar=TopicV4.canonicalStar(previous?.page1?.story?.star);if(previous?.page1?.template!=="B"&&TopicV4.STARS.includes(retainedStar))candidate={...candidate,retainedStar};
       const generatedPlan=articleOnlyPlan(candidate),plan=retainedPageOnePlan(previous,generatedPlan,candidate),validation=TopicV4.validatePlan(plan,generationTopic(candidate));
       if(validation.ok)return{request:candidate,plan};
       lastValidation=validation;
     }
-    const error=new Error("기존 첫 장과 겹치지 않는 Article을 찾지 못했습니다. 잠시 후 다시 시도해 주세요.");error.stage="plan";error.type="generation_error";error.issues=lastValidation?.issues||[];throw error;
+    const error=new Error(pinnedSource?"지정한 기사가 기존 첫 장과 소재가 겹칩니다. 다른 기사를 지정해 주세요.":"기존 첫 장과 겹치지 않는 Article을 찾지 못했습니다. 잠시 후 다시 시도해 주세요.");error.stage="plan";error.type="generation_error";error.issues=lastValidation?.issues||[];throw error;
   }
   function generationMessages(stage,request,plan=null,issues=[],draft=null){
     const topic=generationTopic(request);
@@ -1222,13 +1229,17 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
     const previous=current();
     if(previous.generationEngine!==TopicV4.VERSION){notify("v4.3 토픽에서만 부분 재생성할 수 있습니다.",true);return}
     if(generationsInFlight.has(previous.date)){notify("이 날짜의 토픽을 이미 생성하고 있습니다.",true);return}
+    const pinnedSource=page==="page2"?await pinnedArticleFromInput($("#pinned-article-url")):null;if(pinnedSource===false)return;
+    if(pinnedSource&&hasCategoryConflict(previous.page1?.category,pinnedSource.category)){notify("지정한 기사가 첫 장과 같은 카테고리입니다. 다른 기사를 지정해 주세요.",true);return}
+    if(generationsInFlight.has(previous.date)){notify("이 날짜의 토픽을 이미 생성하고 있습니다.",true);return}
     generationsInFlight.add(previous.date);notify(`${page==="page1"?"첫 장":"Article"}을 다시 생성하고 있습니다.`);
     try{
       let request=normalizeGenerationRequest({...previous.generationRequest,date:previous.date,articleSource:previous.generationRequest?.articleSource||previous.page2?.source,planVariant:(Number(previous.generationRequest?.planVariant)||0)+(page==="page1"?1:0)}),plan=planForGeneration(previous.topicPlan,request),modelId=previous.anthropicModel||settings.anthropicModel;
       if(page==="page1")plan=stablePlanForRequest(request);
       if(page==="page2"){
         rememberArticleSource(previous.date,previous.page2?.source||previous.generationRequest?.articleSource);
-        const articlePlan=await articlePlanForRetainedPage(previous,request,modelId);request=articlePlan.request;plan=articlePlan.plan;
+        const articlePlan=await articlePlanForRetainedPage(previous,request,modelId,pinnedSource);request=articlePlan.request;plan=articlePlan.plan;
+        if(pinnedSource)rememberArticleSource(previous.date,pinnedSource);
       }
       if(!request.articleSource){preserveVersion(previous);await generateAndStore({...request,date:previous.date},previous);return}
       if(!plan||!TopicV4.validatePlan(plan,generationTopic(request)).ok)throw new Error("재사용할 수 있는 v4.3 Topic Plan이 없습니다.");
@@ -1256,7 +1267,7 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
   }
   function setTopicCreateMode(guided=false){const autoPanel=$(".topic-create-default"),panel=$("#guided-topic-fields"),button=$("#show-guided-topic"),error=$("#custom-keyword-error");autoPanel.hidden=guided;panel.hidden=!guided;button.setAttribute("aria-expanded",String(guided));error.hidden=true;$("#custom-keyword").removeAttribute("aria-invalid");if(guided)$("#custom-keyword").focus()}
   function openCustomTopic(date,guided=false){
-    $("#custom-date").value=date;$("#custom-keyword").value="";$("#custom-source").value="";$("#custom-avoid").value="";$("#custom-mood").value="auto";$("#custom-page1-category").value="auto";$("#custom-article-category").value="auto";$("#topic-create-options").open=false;setTopicCreateMode(guided);$("#custom-topic-dialog").showModal();
+    $("#custom-date").value=date;$("#custom-keyword").value="";$("#custom-source").value="";$("#custom-article-url").value="";$("#custom-avoid").value="";$("#custom-mood").value="auto";$("#custom-page1-category").value="auto";$("#custom-article-category").value="auto";$("#topic-create-options").open=false;setTopicCreateMode(guided);$("#custom-topic-dialog").showModal();
   }
   async function autoComposeMonth(){
     const targets=operatingDates().filter(date=>!topics[date]);
@@ -1559,7 +1570,11 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
     if(generationMode==="guided"&&!topicHint){const error=$("#custom-keyword-error"),input=$("#custom-keyword");error.hidden=false;input.setAttribute("aria-invalid","true");input.focus();return}
     if(hasCategoryConflict(page1Category,articleCategory)){notify("1부와 2부는 서로 다른 카테고리를 선택해 주세요.",true);return}
     if(topics[date]){notify("선택한 날짜에 토픽이 있습니다.",true);return}
-    const submitter=event.submitter;submitter.disabled=true;try{await generateAndStore({date,generationMode,topicHint:generationMode==="guided"?topicHint:"",conversationDirection,source,page1Category,articleCategory,avoid:$("#custom-avoid").value.trim()});$("#custom-topic-dialog").close()}finally{submitter.disabled=false}
+    const submitter=event.submitter;submitter.disabled=true;try{
+      // A pasted Article address is resolved first, so a wrong address fails here and the dialog stays open.
+      const articleSource=await pinnedArticleFromInput($("#custom-article-url"));if(articleSource===false)return;
+      if(articleSource&&hasCategoryConflict(page1Category,articleSource.category)){notify("지정한 기사와 1부 카테고리가 같습니다. 1부 카테고리를 바꿔 주세요.",true);return}
+      await generateAndStore({date,generationMode,topicHint:generationMode==="guided"?topicHint:"",conversationDirection,source,page1Category,articleCategory:articleSource?"auto":articleCategory,articleSource:articleSource||null,avoid:$("#custom-avoid").value.trim()});$("#custom-topic-dialog").close()}finally{submitter.disabled=false}
   });
   $("#gist-push").onclick=gistPush;$("#gist-pull").onclick=gistPull;$("#settings-export").onclick=()=>handleAction("export");$("#settings-import").onclick=()=>$("#json-import").click();
   $("#json-import").onchange=event=>{const file=event.target.files?.[0];if(file)importJson(file);event.target.value=""};
