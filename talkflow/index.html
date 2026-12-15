@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=20261112-edit-request-size-r1">
+  <link rel="stylesheet" href="./styles.css?v=20261215-pinned-article-r1">
   <link rel="stylesheet" href="./conversation.css">
 </head>
 <body>
@@ -118,6 +118,8 @@
       </section>
       <details id="topic-create-options" class="topic-create-options"><summary>추가 조건</summary><div>
         <label>참고 자료 URL 또는 텍스트<textarea id="custom-source" placeholder="선택 입력"></textarea></label>
+        <label>2부 기사 주소 지정<input id="custom-article-url" type="url" inputmode="url" autocomplete="off" placeholder="선택 입력 · https://… 기사 주소"></label>
+        <p class="field-help">비워 두면 자동으로 고릅니다. 기사 목록에 있는 최근 기사만 쓸 수 있고, 지정한 기사는 겹침 검사를 건너뜁니다.</p>
         <label>피하고 싶은 내용<input id="custom-avoid" placeholder="선택 입력"></label>
         <label>회화 방향<select id="custom-mood"><option value="auto" selected>자동 선택</option><option value="light">가볍고 편한 대화</option><option value="experience">경험 중심</option><option value="debate">의견이 갈리는 토론</option><option value="problem-solving">실생활 문제 해결</option></select></label>
       </div></details>
@@ -127,13 +129,13 @@
   <input id="json-import" type="file" accept="application/json,.json" hidden>
   <script src="./sample-topics.js"></script>
   <script src="./anthropic-models.js"></script>
-  <script src="./talkflow-ai-client.js?v=20261117-session-expired-r1"></script>
+  <script src="./talkflow-ai-client.js?v=20261215-pinned-article-r1"></script>
   <script src="./session-workflow.js"></script>
   <script src="./conversation-fixtures.js"></script>
   <script src="./generation-engine.js"></script>
   <script src="./simple-generation.js?v=20260816-flat-transport"></script>
   <script src="./topic-v4-generation.js?v=20261124-page-one-lanes-r1"></script>
   <script src="./legacy-repair-prompt.js?v=20260809-proxy-contract"></script>
-  <script src="./app.js?v=20261214-gist-pull-help-r1"></script>
+  <script src="./app.js?v=20261215-pinned-article-r1"></script>
 </body>
 </html>

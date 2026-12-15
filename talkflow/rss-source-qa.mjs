@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { ARTICLE_WINDOW_MS, FEEDS, articleIdentity, clearCache, latestArticle, parseRss, safeUrl, selectArticle } from "../server/talkflow/rss-source.js";
+import { ARTICLE_WINDOW_MS, FEEDS, articleIdentity, clearCache, latestArticle, parseRss, pinnedArticle, safeUrl, selectArticle } from "../server/talkflow/rss-source.js";
 
 assert.ok(FEEDS.length >= 23, "the Article picker must aggregate a broad multi-publisher RSS pool");
 assert.ok(!FEEDS.some(feed => /explainlikeimfive/i.test(feed.url)), "12/3 review: science-trivia boards are fun to read but give adults little to talk about");
@@ -67,4 +67,20 @@ for (const url of ["feeds.bbci.co.uk/news/england","feeds.bbci.co.uk/news/world"
 for (const url of ["theguardian.com/society","reddit.com/r/business"]) assert.ok(!FEEDS.some(feed => feed.url.includes(url)), `${url} brings politics into Article candidates`);
 for (const title of ["Trump administration eases peptide access","Workers protest new rules","Diesel theft rises with fuel prices","Hackers leak agents details"]) assert.equal(selectArticle([{ publisher: "Test News", category: "LIFE", title, excerpt: "", url: "https://news.example/"+encodeURIComponent(title), publishedAt: new Date(now).toISOString() }], now, { excludedUrls: [], excludedTitles: [], excludedSubjects: [], usedCategories: [], categoryCounts: {}, publisherCounts: {} }), null, `"${title}" must not be offered as an Article`);
 for (const title of ["When prison looks like a hotel","Outlaw women go shoplifting in new caper","How do obese people’s bones hold up?","Tourism tax needs to be more flexible","Racism in film casting","30 years of cancer care centres","RAF base chemical contamination worst in UK","Singer slams former colleague in public feud","NHS waiting lists grow","Netherlands pulls out of Eurovision again over Israel participation","Microsoft profits soar days after announcing thousands of layoffs","UK and EU agree draft deal to scrap Brexit red tape over food exports","US tech stocks see sharp falls as AI spending nears $1tn","What we know so far about Jensen Huang's affair with suspected Chinese spy","Actor Stacy Keach, who played a private eye and plenty more, dies at 85","Sudoku 7,519 hard","Poundland's future hangs in the balance as chain edges towards collapse","Claude chatbot maker set for $1.3tn stock market debut despite 'catastrophic' AI warning"]) assert.equal(selectArticle([{ publisher: "Test News", category: "LIFE", title, excerpt: "", url: "https://news.example/"+encodeURIComponent(title), publishedAt: new Date(now).toISOString() }], now, { excludedUrls: [], excludedTitles: [], excludedSubjects: [], usedCategories: [], categoryCounts: {}, publisherCounts: {} }), null, `"${title}" must not be offered as an Article`);
+// 12/15: the operator pins an Article by address. It must come from the RSS pool, ignore tracking queries, and still pass the sensitive-term filter.
+{
+  const pinNow = Date.parse("2026-12-15T03:00:00Z");
+  const pinXml = `<?xml version="1.0"?><rss><channel><item><title>How your childhood can shape your attitude to money</title><link>https://www.bbc.co.uk/news/articles/c123money?at_medium=RSS&amp;at_campaign=rss</link><description>Readers tell us about their experiences with money.</description><pubDate>Mon, 14 Dec 2026 10:00:00 GMT</pubDate></item><item><title>Stabbing suspect arrested after attack</title><link>https://www.bbc.co.uk/news/articles/c999crime</link><description>Police arrested a suspect after a stabbing attack.</description><pubDate>Mon, 14 Dec 2026 11:00:00 GMT</pubDate></item></channel></rss>`;
+  const pinFetch = async () => new Response(pinXml, { status: 200 });
+  clearCache();
+  const pinned = await pinnedArticle(pinFetch, pinNow, "https://bbc.co.uk/news/articles/c123money/#comments");
+  assert.equal(pinned.title, "How your childhood can shape your attitude to money", "a pasted address matches the feed item without its tracking query, www prefix or trailing slash");
+  assert.ok(pinned.subjectKey && pinned.category && pinned.publishedAt, "a pinned Article carries the same fields as an automatic pick");
+  await assert.rejects(pinnedArticle(pinFetch, pinNow, "https://www.bbc.co.uk/news/articles/not-in-feed"), error => error.code === "rss_pinned_not_found", "an address outside the RSS pool is refused instead of fetched");
+  await assert.rejects(pinnedArticle(pinFetch, pinNow, "http://www.bbc.co.uk/news/articles/c123money"), error => error.code === "rss_pinned_invalid", "only https addresses are accepted");
+  await assert.rejects(pinnedArticle(pinFetch, pinNow, "javascript:alert(1)"), error => error.code === "rss_pinned_invalid");
+  await assert.rejects(pinnedArticle(pinFetch, pinNow, "https://www.bbc.co.uk/news/articles/c999crime"), error => error.code === "rss_pinned_unsuitable", "pinning does not bypass the sensitive-term filter");
+  await assert.rejects(pinnedArticle(pinFetch, pinNow + 91 * 24 * 60 * 60 * 1000 + 31 * 60 * 1000, "https://www.bbc.co.uk/news/articles/c123money"), error => error.code === "rss_pinned_not_found", "an Article older than the window is not offered");
+  clearCache();
+}
 console.log("PASS rss-source-qa: RSS candidates retain links, reject month-level topic overlap, stay within ninety days, and prefer unused categories and publishers.");
