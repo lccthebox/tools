@@ -43,6 +43,32 @@ process.env.TALKFLOW_APP_EVENTS="off";logged.length=0;
 await withAppEvents("member.topics",async(req,res)=>{res.end("{}")},fakeFetch)(request(),response());
 assert.equal(logged.length,0);
 
+// A rejected call records only the host of the page that sent it; successful calls record none.
+process.env.TALKFLOW_APP_EVENTS="on";logged.length=0;
+const forbidden=async(req,res)=>{res.statusCode=403;res.end(JSON.stringify({error:{type:"forbidden"}}))};
+await withAppEvents("board.topic",forbidden,fakeFetch)({method:"GET",headers:{origin:"https://Preview-ABC.vercel.app","user-agent":"Chrome/1"}},response());
+assert.equal(logged[0].body.origin_host,"preview-abc.vercel.app");
+logged.length=0;
+await withAppEvents("board.topic",forbidden,fakeFetch)({method:"GET",headers:{referer:"http://localhost:5173/board/?member=secret#x","user-agent":"Chrome/1"}},response());
+assert.equal(logged[0].body.origin_host,"localhost:5173","referer is reduced to its host");
+assert.doesNotMatch(JSON.stringify(logged[0].body),/secret|board\//);
+logged.length=0;
+await withAppEvents("board.topic",forbidden,fakeFetch)(request("GET"),response());
+assert.equal("origin_host" in logged[0].body,false,"no origin header, no field");
+logged.length=0;
+await withAppEvents("board.topic",async(req,res)=>{res.end("{}")},fakeFetch)({method:"GET",headers:{origin:"https://thebox-conversation-admin.vercel.app"}},response());
+assert.equal("origin_host" in logged[0].body,false,"successful calls keep the old row shape");
+assert.equal(__test.originHost({origin:"null",referer:"not a url"}),null);
+// Before the column exists the database refuses the row; the event is written again without the host.
+logged.length=0;
+const refusing=async(url,init)=>{const body=JSON.parse(init.body);logged.push(body);return{ok:!("origin_host" in body),status:400}};
+const res3=response();
+await withAppEvents("board.topic",forbidden,refusing)({method:"GET",headers:{origin:"https://x.example"}},res3);
+assert.equal(res3.ended,true);
+assert.equal(logged.length,2);
+assert.deepEqual([logged[1].error_type,"origin_host" in logged[1]],["forbidden",false]);
+process.env.TALKFLOW_APP_EVENTS="off";
+
 assert.equal(__test.errorTypeFrom("not json"),null);
 assert.equal(__test.outcomeFor(503),"failed");
 
