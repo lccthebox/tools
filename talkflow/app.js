@@ -1067,15 +1067,16 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
     let candidate=request,lastValidation=null;
     for(let attempt=0;attempt<(pinnedSource?1:2);attempt++){
       // The kept Page 1 category is excluded so the new Article cannot land in the same category.
-      // A pinned Article is the operator's own choice, so it skips the automatic pick and its repeat checks.
-      candidate=pinnedSource?normalizeGenerationRequest({...candidate,articleSource:pinnedSource}):await ensureArticleSource({...candidate,articleSource:null,page1Category:previous?.page1?.category||candidate.page1Category});
+      // A pinned Article is the operator's own choice, so it skips the automatic pick and its repeat checks. It also brings its
+      // own category: the one chosen when the topic was made (12/15: DINING & LIFESTYLE) must not reject it.
+      candidate=pinnedSource?normalizeGenerationRequest({...candidate,articleSource:pinnedSource,articleCategory:"auto"}):await ensureArticleSource({...candidate,articleSource:null,page1Category:previous?.page1?.category||candidate.page1Category});
       // Page 1 is kept as-is, so the plan must keep its star instead of the date's next one.
       const retainedStar=TopicV4.canonicalStar(previous?.page1?.story?.star);if(previous?.page1?.template!=="B"&&TopicV4.STARS.includes(retainedStar))candidate={...candidate,retainedStar};
       const generatedPlan=articleOnlyPlan(candidate),plan=retainedPageOnePlan(previous,generatedPlan,candidate),validation=TopicV4.validatePlan(plan,generationTopic(candidate));
       if(validation.ok)return{request:candidate,plan};
       lastValidation=validation;
     }
-    const error=new Error(pinnedSource?"지정한 기사가 기존 첫 장과 소재가 겹칩니다. 다른 기사를 지정해 주세요.":"기존 첫 장과 겹치지 않는 Article을 찾지 못했습니다. 잠시 후 다시 시도해 주세요.");error.stage="plan";error.type="generation_error";error.issues=lastValidation?.issues||[];throw error;
+    const error=new Error(pinnedSource?`지정한 기사를 쓸 수 없습니다: ${(lastValidation?.issues||[]).map(item=>item.message).join(" ")||"기존 첫 장과 맞지 않습니다."}`:"기존 첫 장과 겹치지 않는 Article을 찾지 못했습니다. 잠시 후 다시 시도해 주세요.");error.stage="plan";error.type="generation_error";error.issues=lastValidation?.issues||[];throw error;
   }
   function generationMessages(stage,request,plan=null,issues=[],draft=null){
     const topic=generationTopic(request);

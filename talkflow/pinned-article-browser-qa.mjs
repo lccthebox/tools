@@ -218,6 +218,16 @@ try {
   assert.ok(history.some(item => item.url === pinnedSource.url), "the pinned Article is remembered so a later automatic pick does not repeat it");
   assert.ok(history.some(item => item.url === fixture.page2.source.url), "the replaced Article stays remembered");
 
+  // 12/15: 1/30 was made with "DINING & LIFESTYLE" chosen, and a pinned CONSUMER & ECONOMY Article was refused as "overlapping".
+  await page.evaluate(({ date, category }) => { const all = JSON.parse(localStorage.getItem("tb_talkflow_v1")), item = all[date]; item.generationRequest.articleCategory = category; item.page2.source = { ...item.page2.source, url: "https://www.bbc.co.uk/news/before-pin" }; localStorage.setItem("tb_talkflow_v1", JSON.stringify(all)); }, { date: topic.date, category: "DINING & LIFESTYLE" });
+  await page.goto(reviewUrl, { waitUntil: "networkidle" });
+  await page.locator(`.drawer-tabs [data-open="${topic.date}:admin"]`).click();
+  await page.locator("#pinned-article-url").fill(pinnedSource.url);
+  await page.getByRole("button", { name: "Article 다시 생성" }).click();
+  await page.waitForFunction(expected => JSON.parse(localStorage.getItem("tb_talkflow_v1") || "{}")[expected.date]?.page2?.source?.url === expected.url, { date: topic.date, url: pinnedSource.url }, { timeout: 10000 });
+  assert.equal((await page.evaluate(date => JSON.parse(localStorage.getItem("tb_talkflow_v1") || "{}")[date], topic.date)).page2.category, pinnedSource.category, "a pinned Article brings its own category");
+  assert.equal(automaticPicks, 0, "the category change must not trigger an automatic pick");
+
   // 3. An empty field keeps the automatic pick.
   await page.locator("#pinned-article-url").fill("");
   await page.getByRole("button", { name: "Article 다시 생성" }).click();
