@@ -299,6 +299,18 @@ assert.equal(TopicV4.validateContent(proseCollision,proseCollisionPlan).ready,tr
   assert.deepEqual([middle.scorePage1,middle.scorePage2],[91,89]);assert.deepEqual(middle.issues.map(item=>item.message),["one 91","two 89"],"the shown issues belong to the middle review of each page");
   assert.equal(TopicV4.combineReviews([run(94,90),run(88,97)]).scorePage1,88,"with two reviews left the lower score is kept");
   assert.throws(()=>TopicV4.combineReviews([]),/Self-review result is missing/);
+  // 12/15 second look: a careful reviewer also over-corrects ("balanced, which is acceptable, but ..."), so each costly
+  // issue is checked once more. Only an explicit real:false removes it; a missing or broken check keeps the stricter review.
+  const looked=TopicV4.parseReviewResponse(reply([{location:"page1.quickVote",quote:voteQuote,message:"Ask the member.",severity:"major"},{location:"page2.title",quote:topic.page2.title.en||topic.page2.title,message:"Shorter reads better.",severity:"polish"},{location:"page2.article",quote:articleQuote,message:"Balanced, which is acceptable, but end differently.",severity:"minor"}]),topic);
+  const checkPayload=TopicV4.buildReviewCheckPayload({draft:{...topic,generationRequest:{topicHint:"secret hint"}},items:looked.issues});
+  assert.deepEqual(checkPayload.items.map(item=>item.id),[0,1],"only issues that cost points are checked");
+  assert.ok(!JSON.stringify(checkPayload).includes("secret hint"),"only the printed pages are sent to the check");
+  const checked=TopicV4.applyReviewCheck(looked,{content:[{type:"text",text:JSON.stringify({checks:[{id:0,reason:"vote asks the character",real:true},{id:1,reason:"item says it is balanced",real:false}]})}]});
+  assert.deepEqual([checked.scorePage1,checked.scorePage2,checked.issues.length],[92,100,2],"an over-correction is dropped and the real problem and the free note stay");
+  assert.deepEqual(TopicV4.applyReviewCheck(looked,{content:[{type:"text",text:"not json"}]}),looked,"a broken check keeps the review");
+  assert.equal(TopicV4.applyReviewCheck(looked,{content:[{type:"text",text:JSON.stringify({checks:[{id:1}]})}]}).scorePage2,97,"a check without real:false keeps the issue");
+  // 12/15: the 1/31 money Article asked whether money was avoided at home and passed with 100; privacy is now checked on both pages.
+  assert.ok(reviewRules.includes("how their family handled or avoided money"),"the reviewer checks Article questions for privacy too");
   // Questions the editor asked for (12/6 umbrella) used to lose points.
   assert.ok(reviewRules.includes("something you lost or got back by surprise"),"the reviewer knows the question types the editor asked for");
   assert.deepEqual(TopicV4.REVIEW_TOOL.input_schema.required,["issues"],"the reviewer no longer writes whole-page scores");
