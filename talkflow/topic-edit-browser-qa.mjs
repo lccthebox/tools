@@ -108,13 +108,21 @@ try {
     assert.equal(edited.page2.source.url, topic.page2.source.url, "the Article source is kept");
     assert.equal(edited.page1.story.star, topic.page1.story.star, "the star is kept");
     assert.deepEqual([edited.selfReview?.scorePage1, edited.selfReview?.scorePage2], [100, 97], "the edited topic is re-scored");
+    // (3) 12/15: re-score after a direct edit, without changing the text.
+    const contentBefore = contentRequests.length, textBefore = edited.page1.realTalk.join("|");
+    await page.locator("[data-v43-rescore]").click();
+    await page.waitForFunction(({ date, count }) => (JSON.parse(localStorage.getItem("tb_talkflow_v1") || "{}")[date]?.selfReview?.history || []).length === count, { date: topic.date, count: (edited.selfReview?.history || []).length + 1 }, { timeout: 10000 });
+    const rescored = await page.evaluate(date => JSON.parse(localStorage.getItem("tb_talkflow_v1") || "{}")[date], topic.date);
+    assert.equal(contentRequests.length, contentBefore, "re-scoring does not ask for new text");
+    assert.equal(rescored.page1.realTalk.join("|"), textBefore, "re-scoring keeps the text");
+    assert.deepEqual([rescored.selfReview.scorePage1, rescored.selfReview.scorePage2], [100, 97], "the new score is saved");
     const versions = await page.evaluate(() => JSON.parse(localStorage.getItem("tb_talkflow_versions_v1") || "{}"));
     assert.ok(versions[topic.id]?.length, "the version before the edit request is kept");
     assert.deepEqual(errors, []);
     await page.close();
   }
-  assert.equal(reviewRequests, 3, "an edited topic is reviewed three times");
-  assert.equal(checkRequests, 3, "each review with a costly issue gets one second look");
+  assert.equal(reviewRequests, 6, "an edited topic is reviewed three times, and three more when re-scored");
+  assert.equal(checkRequests, 6, "each review with a costly issue gets one second look");
   console.log("PASS topic-edit-browser-qa: direct edits save and reopen review; an edit request changes only what was asked and is re-scored");
 } finally {
   await browser.close();
