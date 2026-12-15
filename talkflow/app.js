@@ -642,7 +642,7 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
   function renderV43Editor(topic){
     if(topic.generationEngine!==TopicV4.VERSION||!topic.page1||!topic.page2)return"";
     const approved=topic.quality?.status==="approved";
-    return`<section class="v43-editor" aria-labelledby="v43-editor-title"><p class="eyebrow">고치기</p><h2 id="v43-editor-title">원하는 부분만 고치기</h2>${approved?`<p class="v43-editor-note">승인된 토픽을 고치면 다시 승인해야 멤버 화면에 반영됩니다.</p>`:""}<div class="v43-edit-request"><label for="v43-edit-request">AI에게 수정 요청</label><textarea id="v43-edit-request" rows="10" maxlength="3800" placeholder="예: REAL TALK 2번을 경험을 묻는 질문으로 바꿔줘. 투표 3번 선택지는 덜 뻔하게."></textarea><div class="v43-editor-actions"><button class="button primary" data-v43-edit-request>요청한 부분만 고치기</button><span>적은 부분만 고치고 나머지(직접 고친 내용 포함)는 그대로 둡니다. 1~2분 걸립니다. 최대 3,800자까지 쓸 수 있습니다.</span></div></div><details class="v43-direct-edit"><summary>직접 수정</summary><div class="v43-edit-fields">${v43EditFields(topic)}</div><div class="v43-editor-actions"><button class="button primary" data-v43-save>수정 내용 저장</button><span>저장하면 미리보기와 검사가 새로 반영됩니다.</span></div></details></section>`;
+    return`<section class="v43-editor" aria-labelledby="v43-editor-title"><p class="eyebrow">고치기</p><h2 id="v43-editor-title">원하는 부분만 고치기</h2>${approved?`<p class="v43-editor-note">승인된 토픽을 고치면 다시 승인해야 멤버 화면에 반영됩니다.</p>`:""}<div class="v43-edit-request"><label for="v43-edit-request">AI에게 수정 요청</label><textarea id="v43-edit-request" rows="10" maxlength="3800" placeholder="예: REAL TALK 2번을 경험을 묻는 질문으로 바꿔줘. 투표 3번 선택지는 덜 뻔하게."></textarea><div class="v43-editor-actions"><button class="button primary" data-v43-edit-request>요청한 부분만 고치기</button><span>적은 부분만 고치고 나머지(직접 고친 내용 포함)는 그대로 둡니다. 1~2분 걸립니다. 최대 3,800자까지 쓸 수 있습니다.</span></div></div><details class="v43-direct-edit"><summary>직접 수정</summary><div class="v43-edit-fields">${v43EditFields(topic)}</div><div class="v43-editor-actions"><button class="button primary" data-v43-save>수정 내용 저장</button><span>저장하면 미리보기와 검사가 새로 반영됩니다.</span></div></details><div class="v43-editor-actions"><button class="button secondary" data-v43-rescore>검수 다시 하기</button><span>직접 고친 뒤 AI 자체 검수 점수를 다시 매깁니다. 글은 바꾸지 않으며 1분쯤 걸립니다.</span></div></section>`;
   }
   function renderTopicCriteria(topic,evaluation){
     const findings=[...(evaluation.issues||[]),...(evaluation.warnings||[])],template=topic.page1?.template;
@@ -939,6 +939,7 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
     document.querySelectorAll("[data-v41-regenerate]").forEach(b=>{b.disabled=!aiReady();b.onclick=()=>regenerateV41Page(b.dataset.v41Regenerate)});
     document.querySelectorAll("[data-v43-path]").forEach(input=>input.oninput=()=>{setPath(current(),input.dataset.v43Path,input.value);current().updatedAt=new Date().toISOString();dirty=true;saveDraft()});
     document.querySelectorAll("[data-v43-save]").forEach(b=>b.onclick=()=>saveV43DirectEdit());
+    document.querySelectorAll("[data-v43-rescore]").forEach(b=>{b.disabled=!aiReady();b.onclick=()=>rescoreV43()});
     document.querySelectorAll("[data-v43-edit-request]").forEach(b=>{b.disabled=!aiReady();b.onclick=()=>requestV43Edit()});
     document.querySelectorAll("[data-failed-regenerate]").forEach(b=>{b.disabled=b.disabled||!aiReady();b.onclick=()=>regenerateFailedSection(b.dataset.failedRegenerate)});
     document.querySelectorAll("[data-feedback-form]").forEach(form=>form.onsubmit=event=>{
@@ -1213,6 +1214,18 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
     finally{generationsInFlight.delete(request.date)}
   }
   function reopenAfterEdit(topic){if(topic.quality?.status==="approved"){topic.quality={...topic.quality,status:"review"};topic.operatorStatus={...topic.operatorStatus,reviewStatus:"review",printStatus:"unchecked"};return true}return false}
+  // 12/15: a direct edit kept the old self-review score, so there was no way to see whether the edit reached the pass line.
+  // This only scores the saved text again; it never rewrites it.
+  async function rescoreV43(){
+    const topic=current();if(!topic||topic.generationEngine!==TopicV4.VERSION){notify("v4.3 토픽만 다시 검수할 수 있습니다.",true);return}
+    if(generationsInFlight.has(topic.date)){notify("이 날짜의 토픽을 이미 생성하고 있습니다.",true);return}
+    generationsInFlight.add(topic.date);notify("검수를 다시 하고 있습니다. 1분쯤 걸립니다.");
+    try{
+      const review=await requestSelfReview(topic,topic.anthropicModel||settings.anthropicModel),latest=topics[topic.date];if(!latest)return;
+      latest.selfReview={passScore:TopicV4.REVIEW_PASS_SCORE,focus:"all",scorePage1:review.scorePage1,scorePage2:review.scorePage2,issues:clone(review.issues),history:[...(latest.selfReview?.history||[]),{scorePage1:review.scorePage1,scorePage2:review.scorePage2}],reviewedAt:new Date().toISOString()};
+      latest.updatedAt=new Date().toISOString();dirty=true;saveTopics(`다시 검수했습니다: 1부 ${review.scorePage1}점 · 2부 ${review.scorePage2}점`);render();
+    }catch(error){notify(`다시 검수하지 못했습니다: ${error?.message||"잠시 후 다시 시도해 주세요."}`,true)}finally{generationsInFlight.delete(topic.date)}
+  }
   function saveV43DirectEdit(){
     const topic=current();if(!topic)return;const reopened=reopenAfterEdit(topic);topic.reviewCard=TopicV4.reviewCard(topic);topic.updatedAt=new Date().toISOString();dirty=true;
     saveTopics(reopened?"직접 수정을 저장했습니다. 다시 승인해 주세요.":"직접 수정을 저장했습니다.");render();
