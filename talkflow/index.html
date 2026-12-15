@@ -74,7 +74,7 @@
         <p id="model-fallback-notice" class="field-help" hidden></p>
         <details id="model-diagnostics" hidden><summary>기술 상세 진단</summary><pre></pre></details>
       </section>
-      <section class="settings-panel" data-settings-panel="gist" hidden><h3>Gist 동기화</h3><p class="field-help">승인 토픽을 전용 Gist 파일로 저장하거나 기존 파일을 불러옵니다.</p><label>GitHub Gist token<input id="gist-token" type="password" autocomplete="off" placeholder="gist 권한 토큰"></label><label>TheBox Topic Gist ID<input id="gist-id" autocomplete="off" placeholder="최초 저장 시 자동 생성"></label><div class="button-row"><button type="button" id="gist-pull" class="button secondary">Gist 불러오기</button><button type="button" id="gist-push" class="button primary">Gist 저장</button></div></section>
+      <section class="settings-panel" data-settings-panel="gist" hidden><h3>Gist 동기화</h3><p class="field-help">승인 토픽을 전용 Gist 파일로 저장하거나 기존 파일을 불러옵니다.</p><label>GitHub Gist token<input id="gist-token" type="password" autocomplete="off" placeholder="gist 권한 토큰"></label><label>TheBox Topic Gist ID<input id="gist-id" autocomplete="off" placeholder="최초 저장 시 자동 생성"></label><div class="button-row"><button type="button" id="gist-pull" class="button secondary">Gist 불러오기</button><button type="button" id="gist-push" class="button primary">Gist 저장</button></div><div id="gist-pull-help" class="authentication-guidance" role="status" hidden><span></span></div></section>
       <fieldset class="settings-group" data-settings-panel="schedule" hidden><legend>운영 요일</legend>
         <label><input type="checkbox" name="operating-day" value="1">월</label>
         <label><input type="checkbox" name="operating-day" value="2">화</label>
@@ -134,6 +134,6 @@
   <script src="./simple-generation.js?v=20260816-flat-transport"></script>
   <script src="./topic-v4-generation.js?v=20261124-page-one-lanes-r1"></script>
   <script src="./legacy-repair-prompt.js?v=20260809-proxy-contract"></script>
-  <script src="./app.js?v=20261202-stale-publish-r1"></script>
+  <script src="./app.js?v=20261214-gist-pull-help-r1"></script>
 </body>
 </html>

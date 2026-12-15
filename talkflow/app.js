@@ -142,13 +142,15 @@
       if(!backupFailureShown){backupFailureShown=true;notify("서버 백업에 실패했습니다. 이 컴퓨터에는 저장되어 있고, 다음 저장 때 다시 시도합니다.",true)}
     }finally{backupRunning=false}
   }
-  async function restoreServerBackup(){
-    if(!aiServerState.authenticated){backupSnapshot=null;return}
+  // Returns how many topics came from the server, or null when the backup could not be read.
+  async function restoreServerBackup(force=false){
+    if(!aiServerState.authenticated){backupSnapshot=null;return null}
     // Logging in again on an open screen: send whatever changed while the session was expired.
-    if(backupSnapshot!==null){backupFailureShown=false;scheduleServerBackup();return}
+    if(backupSnapshot!==null&&!force){backupFailureShown=false;scheduleServerBackup();return 0}
     try{
       const response=await timedFetch("/api/talkflow/admin-topics/",{credentials:"same-origin",headers:{"x-talkflow-request":"app"}});
-      if(!response.ok)return;
+      if(response.status===401){handleSessionExpired();return null}
+      if(!response.ok)return null;
       const payload=await response.json().catch(()=>null),rows=Array.isArray(payload?.topics)?payload.topics:[],snapshot={},restored=[];
       for(const row of rows){
         if(!row?.topic||typeof row.topic!=="object"||row.topic.date!==row.date)continue;
@@ -159,7 +161,8 @@
       backupSnapshot=snapshot;
       if(restored.length){topics=migrateTopicMap(topics);if(!topics[activeDate])activeDate=Object.keys(topics).sort()[0]||today();saveTopics(`서버 백업에서 ${restored.length}개 토픽을 불러왔습니다.`)}
       else scheduleServerBackup();
-    }catch{}
+      return restored.length;
+    }catch{return null}
   }
   function saveDraft(){if(!dirty)return;try{localStorage.setItem(KEYS.drafts,JSON.stringify({activeDate,topic:topics[activeDate],savedAt:new Date().toISOString()}))}catch{}}
   function loadRecord(key){try{return JSON.parse(localStorage.getItem(key)||"{}")}catch{return{}}}
@@ -1420,16 +1423,27 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
   }
   async function parseGistTopicFile(id,gistToken){
     const response=await timedFetch("/api/talkflow/login/",{method:"POST",headers:{"Content-Type":"application/json","x-talkflow-request":"app"},body:JSON.stringify({operation:"gist_file",gistId:id,filename:monthFile(),token:gistToken})}),payload=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(payload?.error?.message||`HTTP ${response.status}`);
+    if(!response.ok){const error=new Error(payload?.error?.message||`HTTP ${response.status}`);error.type=String(payload?.error?.type||"");throw error}
     const parsed=JSON.parse(String(payload.content||""));
     if(!parsed||typeof parsed!=="object"||Array.isArray(parsed)||!parsed.topics||typeof parsed.topics!=="object"||Array.isArray(parsed.topics))throw new Error("토픽 데이터 형식이 올바르지 않습니다.");
     return parsed;
   }
+  function showGistPullHelp(message){const el=$("#gist-pull-help");if(!el)return;el.querySelector("span").textContent=message;el.hidden=!message}
+  // Topics are kept in the server backup; the Gist file exists only for months someone pressed "Gist 저장".
+  async function gistPullFallback(error){
+    const reason=`Gist 불러오기 실패: ${error.message}`;
+    if(!aiServerState.authenticated){showGistPullHelp(`${reason} 토픽은 서버에도 백업되어 있습니다. 'AI 연결' 탭에서 관리자 로그인을 하면 서버 백업에서 자동으로 불러옵니다.`);notify(reason,true);return}
+    if(error.type!=="gist_file_missing"){showGistPullHelp("");notify(reason,true);return}
+    const count=await restoreServerBackup(true);
+    if(count===null){showGistPullHelp(`${reason} 서버 백업도 읽지 못했습니다. 잠시 후 다시 눌러 주세요.`);notify(reason,true);return}
+    const message=count?`Gist에 이번 달 파일이 없어 서버 백업에서 ${count}개 토픽을 불러왔습니다.`:"Gist에 이번 달 파일이 없습니다. 이 화면의 토픽은 이미 서버 백업과 같습니다.";
+    showGistPullHelp(message);notify(message);
+  }
   async function gistPull(){
     const {gistToken,gistId:id}=gistCredentialsFromForm();if(!id){notify("Gist ID를 입력하세요.",true);return}if(!gistToken){notify("비공개 Gist를 불러오려면 이 컴퓨터에서 Gist 토큰을 입력하세요.",true);return}
     try{
-      const parsed=await parseGistTopicFile(id,gistToken);mergeArticleHistory(parsed.articleHistory);mergePageOneHistory(parsed.pageOneHistory);topics=migrateTopicMap(mergeIncomingTopics(parsed.topics));settings.gistId=id;saveSettings();saveTopics("TheBox Topic 전용 Gist에서 불러왔습니다.");
-    }catch(error){notify(`Gist 불러오기 실패: ${error.message}`,true)}
+      const parsed=await parseGistTopicFile(id,gistToken);mergeArticleHistory(parsed.articleHistory);mergePageOneHistory(parsed.pageOneHistory);topics=migrateTopicMap(mergeIncomingTopics(parsed.topics));settings.gistId=id;saveSettings();showGistPullHelp("");saveTopics("TheBox Topic 전용 Gist에서 불러왔습니다.");
+    }catch(error){await gistPullFallback(error)}
   }
   function saveSettings(){const persisted={...settings};delete persisted.apiKey;delete persisted.gistToken;localStorage.setItem(KEYS.settings,JSON.stringify(persisted));if(settings.gistToken)sessionStorage.setItem(KEYS.gistToken,settings.gistToken);else sessionStorage.removeItem(KEYS.gistToken)}
   function renderModelControls(){
