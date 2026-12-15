@@ -282,19 +282,27 @@ assert.equal(TopicV4.validateContent(proseCollision,proseCollisionPlan).ready,tr
   assert.ok(!JSON.stringify(payload).includes("secret hint"),"generation settings are not sent to the reviewer");
   assert.equal(payload.draft.page1.story.en,topic.page1.story.en,"the reviewer reads the real story");
   const reviewRules=payload.rules.join("\n");
-  for(const phrase of ["TOPIC CRITERIA","TEMPLATE A CRITERIA","11/12 REVIEW","12/1 RE-REVIEW","Article quiz","96 or more"])assert.ok(reviewRules.includes(phrase),`the reviewer knows ${phrase}`);
-  const asText=TopicV4.parseReviewResponse({content:[{type:"text",text:JSON.stringify({scorePage1:84,scorePage2:140,issues:[{location:"page1.story",message:"Remove the single-thumbtack limit."}]})}]});
-  assert.deepEqual([asText.scorePage1,asText.scorePage2,asText.issues[0].location],[84,100,"page1.story"],"structured output is read and scores are clamped");
-  const asTool=TopicV4.parseReviewResponse({content:[{type:"tool_use",name:TopicV4.REVIEW_TOOL.name,input:{scorePage1:97,scorePage2:74,issues:[]}}]});
-  assert.equal(asTool.scorePage2,74);
+  for(const phrase of ["TOPIC CRITERIA","TEMPLATE A CRITERIA","11/12 REVIEW","12/1 RE-REVIEW","Article quiz","the last sentence of the Article"])assert.ok(reviewRules.includes(phrase),`the reviewer knows ${phrase}`);
+  // 12/15 calibration: 181 reviews never put both pages at 95 because the reviewer filled about ten issues and chose its own
+  // points. The code now sets points from a severity, and an issue must quote words that are really in the draft.
+  const reply=issues=>({content:[{type:"text",text:JSON.stringify({issues})}]}),voteQuote=topic.page1.quickVote.question,articleText=typeof topic.page2.article==="string"?topic.page2.article:topic.page2.article.en,articleQuote=articleText.slice(0,40);
+  const graded=TopicV4.parseReviewResponse(reply([{location:"page1.quickVote",quote:`"${voteQuote}"`,message:"Ask the member.",severity:"major"},{location:"page2.article",quote:articleQuote,message:"Balance it.",severity:"minor"},{location:"page2.title",quote:topic.page2.title.en||topic.page2.title,message:"Shorter reads better.",severity:"polish"},{location:"page1.story",quote:"words that are nowhere in this draft",message:"Remove this.",severity:"major"}]),topic);
+  assert.deepEqual([graded.scorePage1,graded.scorePage2],[92,97],"major costs 8, minor 3, polish nothing, and an invented quote nothing");
+  assert.equal(graded.issues.length,3,"an issue about words that are not in the draft is dropped");
+  assert.equal(TopicV4.parseReviewResponse(reply([{location:"page1.story",quote:"x",message:"Unknown word.",severity:"terrible"}])).scorePage1,97,"an unknown severity counts as a small problem, never as free");
+  assert.deepEqual(TopicV4.parseReviewResponse(reply([])).scorePage1,100,"no issues means a full score");
   assert.throws(()=>TopicV4.parseReviewResponse({content:[{type:"text",text:"not json"}]}),/Self-review result is missing/);
-  // 11/12 live test after #57: told the editor scored "between 72 and 91", the reviewer gave 91/88 three times and no
-  // rewrite could pass. Scores now come from per-issue deductions, and the instructions name no past score range.
-  const byDeduction=TopicV4.parseReviewResponse({content:[{type:"text",text:JSON.stringify({issues:[{location:"page1.realTalk",message:"Replace question 3.",deduction:4},{location:"page2.stance",message:"Soften option 3.",deduction:5},{location:"page2.article",message:"Give both views equal space.",deduction:7}]})}]});
-  assert.deepEqual([byDeduction.scorePage1,byDeduction.scorePage2],[96,88],"each page loses only its own deductions");
-  assert.deepEqual(TopicV4.parseReviewResponse({content:[{type:"text",text:JSON.stringify({issues:[]})}]}).scorePage1,100,"no issues means a full score");
+  // The editor's own scores (topic-feedback-archive.md) follow these weights within a few points: [major, small] -> score.
+  for(const [day,major,small,editor] of [["12/6 A",0,4,88],["12/10 A",2,3,75],["11/12 A",1,3,84]]){const score=100-major*TopicV4.REVIEW_SEVERITY.major-small*TopicV4.REVIEW_SEVERITY.minor;assert.ok(Math.abs(score-editor)<=3,`${day}: weights give ${score}, the editor gave ${editor}`)}
+  // The same draft moved by up to seven points between reviews: each page keeps its middle review, never the best one.
+  const run=(one,two)=>({scorePage1:one,scorePage2:two,issues:[{location:"page1.story",message:`one ${one}`,severity:"minor"},{location:"page2.article",message:`two ${two}`,severity:"minor"}]}),middle=TopicV4.combineReviews([run(100,81),run(86,97),run(91,89)]);
+  assert.deepEqual([middle.scorePage1,middle.scorePage2],[91,89]);assert.deepEqual(middle.issues.map(item=>item.message),["one 91","two 89"],"the shown issues belong to the middle review of each page");
+  assert.equal(TopicV4.combineReviews([run(94,90),run(88,97)]).scorePage1,88,"with two reviews left the lower score is kept");
+  assert.throws(()=>TopicV4.combineReviews([]),/Self-review result is missing/);
+  // Questions the editor asked for (12/6 umbrella) used to lose points.
+  assert.ok(reviewRules.includes("something you lost or got back by surprise"),"the reviewer knows the question types the editor asked for");
   assert.deepEqual(TopicV4.REVIEW_TOOL.input_schema.required,["issues"],"the reviewer no longer writes whole-page scores");
-  assert.ok(!/\b(7[0-9]|8[0-9]|9[0-5])\b/.test(TopicV4.buildReviewPayload({draft:topic}).rules.slice(0,3).join(" ")),"the reviewer instructions do not anchor on a past score");
+  assert.ok(!/\b(7[0-9]|8[0-9]|9[0-5])\b/.test(TopicV4.buildReviewPayload({draft:topic}).rules.slice(0,8).join(" ")),"the reviewer instructions do not anchor on a past score");
 }
 {
   assert.ok(TopicV4.CONTENT_TOOL.input_schema.required.includes("articleTitleEn"),"the model returns a short Article title");

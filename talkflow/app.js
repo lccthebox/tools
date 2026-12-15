@@ -626,8 +626,8 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
     const review=topic.selfReview;if(!review||!Number.isInteger(review.scorePage1))return"";
     const pass=Number(review.passScore)||96,score=(label,value)=>`<span class="${value>=pass?"pass":"warn"}"><b>${esc(label)}</b>${esc(value)}점</span>`;
     const history=(review.history||[]).map(item=>`${item.scorePage1}/${item.scorePage2}`).join(" → ");
-    const issues=(review.issues||[]).map(item=>`<li><b>${esc(item.location)}</b> ${esc(item.message)}</li>`).join("");
-    return`<section class="self-review"><p class="eyebrow">AI 자체 검수 · 통과 기준 ${esc(pass)}점</p><div class="self-review-scores">${score("1부",review.scorePage1)}${score("2부",review.scorePage2)}</div>${history?`<p class="self-review-history">검수 기록(1부/2부): ${esc(history)}</p>`:""}${issues?`<ul>${issues}</ul>`:"<p>남은 지적이 없습니다.</p>"}<p class="self-review-note">AI가 원장님 평가 기준으로 매긴 참고 점수입니다. 최종 판단은 직접 확인해 주세요.</p></section>`;
+    const issues=(review.issues||[]).map(item=>`<li><b>${esc(item.location)}${item.severity?` · ${({major:"큰 문제 -8",minor:"작은 문제 -3",polish:"참고(감점 없음)"})[item.severity]||""}`:""}</b> ${esc(item.message)}</li>`).join("");
+    return`<section class="self-review"><p class="eyebrow">AI 자체 검수 · 통과 기준 ${esc(pass)}점</p><div class="self-review-scores">${score("1부",review.scorePage1)}${score("2부",review.scorePage2)}</div>${history?`<p class="self-review-history">검수 기록(1부/2부): ${esc(history)}</p>`:""}${issues?`<ul>${issues}</ul>`:"<p>남은 지적이 없습니다.</p>"}<p class="self-review-note">AI가 원장님 평가 기준으로 세 번 채점한 중간 점수입니다. 최종 판단은 직접 확인해 주세요.</p></section>`;
   }
   // Editing (2026-11-12): fix only some parts of a generated topic instead of regenerating whole pages.
   function v43Field(path,label,value,multiline=false){const id=`v43-${path.replace(/\./g,"-")}`;return`<label for="${id}">${esc(label)}<textarea id="${id}" data-v43-path="${path}" rows="${multiline?6:2}">${esc(value)}</textarea></label>`}
@@ -1121,11 +1121,13 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
   // (at most twice) and the best-scoring version is kept. A failed review or rewrite keeps the draft already made.
   const SELF_REVIEW_ROUNDS=2;
   async function requestSelfReview(draft,modelId){
-    const payload=await AiClient.generate({model:modelId,max_tokens:1500,messages:[{role:"user",content:JSON.stringify(TopicV4.buildReviewPayload({draft}))}],tools:[TopicV4.REVIEW_TOOL],tool_choice:{type:"tool",name:TopicV4.REVIEW_TOOL.name}});
-    return TopicV4.parseReviewResponse(payload);
+    // Three reviews at once; a failed one is left out and the middle score is kept.
+    const once=async()=>TopicV4.parseReviewResponse(await AiClient.generate({model:modelId,max_tokens:2500,messages:[{role:"user",content:JSON.stringify(TopicV4.buildReviewPayload({draft}))}],tools:[TopicV4.REVIEW_TOOL],tool_choice:{type:"tool",name:TopicV4.REVIEW_TOOL.name}}),draft);
+    const results=await Promise.allSettled(Array.from({length:TopicV4.REVIEW_RUNS},once)),reviews=results.filter(item=>item.status==="fulfilled").map(item=>item.value);
+    if(!reviews.length)throw results[0].reason;return TopicV4.combineReviews(reviews);
   }
   function selfReviewScore(review,focus){return focus==="page1"?review.scorePage1:focus==="page2"?review.scorePage2:Math.min(review.scorePage1,review.scorePage2)}
-  function selfReviewIssues(review,focus){return review.issues.filter(item=>!focus||String(item.location).startsWith(focus)||!/^page[12]/.test(String(item.location))).map(item=>({location:item.location,message:`Editor review: ${item.message}`}))}
+  function selfReviewIssues(review,focus){return review.issues.filter(item=>item.severity!=="polish").filter(item=>!focus||String(item.location).startsWith(focus)||!/^page[12]/.test(String(item.location))).map(item=>({location:item.location,message:`Editor review: ${item.quote?`"${item.quote}" - `:""}${item.message}`}))}
   async function selfReviewedContent(request,plan,content,modelId,{focus="",compose=topic=>topic}={}){
     const draftFor=value=>compose(buildTopicFromPlan(request,plan,value,modelId));
     let best=null;const history=[];

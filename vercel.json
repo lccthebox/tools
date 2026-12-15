@@ -4,8 +4,7 @@
   "trailingSlash": true,
   "functions": {
     "api/talkflow/*.js": {
-      "regions": ["icn1"],
-      "functionFailoverRegions": ["sin1"]
+      "regions": ["icn1"]
     }
   },
   "redirects": [

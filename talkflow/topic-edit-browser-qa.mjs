@@ -67,7 +67,7 @@ try {
     await page.route("**/api/talkflow/models/**", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: [{ id: "claude-sonnet-4-6", display_name: "Claude Sonnet 4.6" }] }) }));
     await page.route("**/api/talkflow/messages/**", async route => {
       const body = route.request().postDataJSON(), tool = body.tools?.[0]?.name, prompt = JSON.parse(body.messages?.[0]?.content || "{}");
-      if (tool === "submit_topic_v43_review") { reviewRequests += 1; await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ issues: [{ location: "page2.discussion", message: "Widen question 4.", deduction: 3 }] }) }] }) }); return; }
+      if (tool === "submit_topic_v43_review") { reviewRequests += 1; await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ issues: [{ location: "page2.discussion", quote: JSON.parse(body.messages[0].content).draft.page2.discussion[3], message: "Widen question 4.", severity: "minor" }] }) }] }) }); return; }
       contentRequests.push(prompt);
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ stop_reason: "end_turn", content: [{ type: "tool_use", name: tool, input: contentFrom(prompt.repair.previousDraft) }] }) });
     });
@@ -111,7 +111,7 @@ try {
     assert.deepEqual(errors, []);
     await page.close();
   }
-  assert.equal(reviewRequests, 1);
+  assert.equal(reviewRequests, 3, "an edited topic is reviewed three times");
   console.log("PASS topic-edit-browser-qa: direct edits save and reopen review; an edit request changes only what was asked and is re-scored");
 } finally {
   await browser.close();
