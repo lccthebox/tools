@@ -16,6 +16,30 @@ const salt = crypto.randomBytes(16), digest = crypto.scryptSync("correct horse b
 process.env.TALKFLOW_ADMIN_PASSWORD_HASH = `scrypt$16384$8$1$${salt.toString("base64url")}$${digest.toString("base64url")}`;
 process.env.TALKFLOW_SESSION_SECRET = crypto.randomBytes(32).toString("base64url");
 process.env.ANTHROPIC_API_KEY = "qa-upstream-secret";
+process.env.SUPABASE_URL = "https://oualwikibctxvlscpuyn.supabase.co";
+process.env.SUPABASE_SERVICE_ROLE_KEY = "qa-only-shared-limiter-key";
+process.env.TALKFLOW_APP_EVENTS = "off";
+process.env.VERCEL_ENV = "development";
+const sharedAttempts = new Map();
+function sharedDecision(url, options) {
+  if (url !== `${process.env.SUPABASE_URL}/rest/v1/rpc/reserve_talkflow_sensitive_rate_limit`) return null;
+  assert.equal(options.method, "POST");
+  assert.equal(options.headers.apikey, "qa-only-shared-limiter-key");
+  const request = JSON.parse(options.body);
+  assert.match(request.p_bucket_hash, /^[a-f0-9]{64}$/);
+  assert.equal(request.p_environment, "development");
+  assert.ok(["login", "messages"].includes(request.p_scope));
+  const key = JSON.stringify(request), count = (sharedAttempts.get(key) || 0) + 1;
+  sharedAttempts.set(key, count);
+  const limit = request.p_scope === "login" ? 5 : 30;
+  const seconds = request.p_scope === "login" ? 900 : 60;
+  return new Response(JSON.stringify({ allowed: count <= limit, retry_after: count <= limit ? 0 : seconds, scope: request.p_scope, environment: request.p_environment, limit, window_seconds: seconds }), { status: 200 });
+}
+global.fetch = async (url, options) => {
+  const reply = sharedDecision(url, options);
+  assert.ok(reply, "fixture must never reach a real service");
+  return reply;
+};
 
 function mockRequest(method = "GET", body = null, headers = {}) {
   const request = Readable.from(body === null ? [] : [JSON.stringify(body)]); request.method = method; request.headers = { host: "preview.example", origin: "https://preview.example", "x-talkflow-request": "app", ...headers }; request.socket = { remoteAddress: "127.0.0.1" }; return request;
@@ -35,6 +59,8 @@ const sessionHeader = { cookie: cookie.split(";")[0] };
 let upstreamCalls = 0, upstreamFailure = null;
 const upstreamBodies = [];
 global.fetch = async (url, options) => {
+  const shared = sharedDecision(url, options);
+  if (shared) return shared;
   upstreamCalls += 1; assert.match(url, /^https:\/\/api\.anthropic\.com\/v1\/(models|messages)$/); assert.equal(options.headers["x-api-key"], "qa-upstream-secret");
   if (url.endsWith("/messages")) upstreamBodies.push(JSON.parse(options.body));
   if (url.endsWith("/models")) return new Response(JSON.stringify({ data: [{ id: "claude-sonnet-4-6", display_name: "Claude Sonnet 4.6", secret: "drop" }, { id: "other-model", display_name: "Other" }] }), { status: 200, headers: { "content-type": "application/json" } });
