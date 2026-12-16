@@ -392,4 +392,4 @@ function anthropicRequestStage(body) {
   return "connection_test";
 }
 
-module.exports = { ALLOWED_MODELS, anthropicErrorLogLine, anthropicRequestStage, createSession, json, messageBodyForUpstream, rateLimit, readJson, requireSession, serverConfigured, sessionCookie, upstreamError, validMessageBody, verifyPassword, verifySameOrigin, verifySession };
+module.exports = { ALLOWED_MODELS, anthropicErrorLogLine, anthropicRequestStage, clientAddress, createSession, json, messageBodyForUpstream, rateLimit, readJson, requireSession, serverConfigured, sessionCookie, upstreamError, validMessageBody, verifyPassword, verifySameOrigin, verifySession };

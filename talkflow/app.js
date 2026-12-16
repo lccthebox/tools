@@ -1488,7 +1488,13 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
     const notice=$("#model-fallback-notice");if(settings.modelFallback?.to){notice.hidden=false;notice.textContent=`기존 모델${AnthropicModels.isRetired(settings.modelFallback.from)?"(사용 종료됨)":""}을 사용할 수 없어 ${selectedModelLabel(settings.modelFallback.to)}으로 변경했습니다.`}else{notice.hidden=true;notice.textContent=""}
   }
   function showModelDiagnostic(error){const details=$("#model-diagnostics"),safe=safeDiagnostics(error);details.hidden=false;details.querySelector("pre").textContent=JSON.stringify(safe)}
-  function showAuthenticationError(error){$("#ai-connection-status").textContent=error?.type==="server_not_configured"?"서버 설정 필요":"로그인 필요";$("#api-key-guidance").hidden=false;showModelDiagnostic(error)}
+  function showAuthenticationError(error,{loginAttempt=false}={}){
+    if(error?.type==="rate_limit_unavailable"){
+      $("#ai-connection-status").textContent=loginAttempt?"요청 확인이 잠시 중단됐습니다. 잠시 후 다시 로그인해 주세요.":"요청 확인이 잠시 중단됐습니다. 로그인은 유지됩니다. 잠시 후 다시 시도해 주세요.";
+      $("#api-key-guidance").hidden=true;showModelDiagnostic(error);return;
+    }
+    $("#ai-connection-status").textContent=error?.type==="server_not_configured"?"서버 설정 필요":"로그인 필요";$("#api-key-guidance").hidden=false;showModelDiagnostic(error)
+  }
   async function refreshModelsFromSettings(){
     settings={...settings,connectionStatus:"unchecked"};try{await fetchAvailableModels();renderModelControls();$("#ai-connection-status").textContent="사용 가능한 모델을 확인했습니다.";$("#api-key-guidance").hidden=true;$("#model-diagnostics").hidden=true}catch(error){if([401,403,503].includes(error.httpStatus)||["login_required","server_not_configured"].includes(error.type))showAuthenticationError(error);else{$("#ai-connection-status").textContent=`모델 목록 연결 실패${error.httpStatus?` · HTTP ${error.httpStatus}`:""} · ${error.type||"unknown_error"}`;showModelDiagnostic(error)}}
   }
@@ -1570,7 +1576,7 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
     settings={...settings,anthropicModel:$("#anthropic-model").value||settings.anthropicModel||AnthropicModels.DEFAULT_MODEL,gistToken:$("#gist-token").value.trim()||settings.gistToken||"",gistId:$("#gist-id").value.trim()||settings.gistId||"",operatingWeekdays,excludedDates,additionalDates,excludePublicHolidays,printBackgrounds:$("#print-backgrounds").checked,lastSchedule:{operatingWeekdays,excludedDates,additionalDates,excludePublicHolidays}};
     saveSettings();notify("TheBox Topic 설정을 저장했습니다.");render()
   });
-  $("#admin-login").onclick=async()=>{const password=$("#admin-password").value,button=$("#admin-login");if(!password)return;button.disabled=true;try{await AiClient.login(password);$("#admin-password").value="";await refreshServerStatus();notify("관리자 로그인이 완료됐습니다.")}catch(error){showAuthenticationError(error)}finally{button.disabled=false}};
+  $("#admin-login").onclick=async()=>{const password=$("#admin-password").value,button=$("#admin-login");if(!password)return;button.disabled=true;try{await AiClient.login(password);$("#admin-password").value="";await refreshServerStatus();notify("관리자 로그인이 완료됐습니다.")}catch(error){showAuthenticationError(error,{loginAttempt:true})}finally{button.disabled=false}};
   window.addEventListener("talkflow:session-expired",handleSessionExpired);
   $("#admin-logout").onclick=async()=>{try{await AiClient.logout()}finally{settings={...settings,gistToken:"",connectionStatus:"unchecked"};saveSettings();await refreshServerStatus()}};
   $("#remove-legacy-api-key").onclick=()=>{try{const value=JSON.parse(localStorage.getItem(KEYS.settings)||"{}");delete value.apiKey;localStorage.setItem(KEYS.settings,JSON.stringify(value));legacyApiKeyPresent=false;renderServerControls();notify("이전 브라우저 API 키를 삭제했습니다.")}catch{notify("이전 API 키를 삭제하지 못했습니다.",true)}};

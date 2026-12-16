@@ -1,9 +1,10 @@
 "use strict";
 const {withAppEvents}=require("../../server/talkflow/app-events");
-const { anthropicErrorLogLine, anthropicRequestStage, json, messageBodyForUpstream, rateLimit, readJson, requireSession, upstreamError, verifySameOrigin } = require("../../server/talkflow/security");
+const { reserveSensitiveAttempt } = require("../../server/talkflow/shared-rate-limit");
+const { anthropicErrorLogLine, anthropicRequestStage, json, messageBodyForUpstream, readJson, requireSession, upstreamError, verifySameOrigin } = require("../../server/talkflow/security");
 module.exports = async (request, response) => {
   if (request.method !== "POST") return json(response, 405, { error: { type: "method_not_allowed", message: "지원하지 않는 요청입니다." } }, { allow: "POST" });
-  if (!verifySameOrigin(request, response) || !requireSession(request, response) || !rateLimit(request, response, "proxy", 30, 60 * 1000)) return;
+  if (!verifySameOrigin(request, response) || !requireSession(request, response) || !await reserveSensitiveAttempt(request, response, "messages")) return;
   if (!process.env.ANTHROPIC_API_KEY) return json(response, 503, { error: { type: "server_not_configured", message: "AI 서버 설정이 필요합니다." } });
   const body = await readJson(request, response); if (!body) return;
   let upstreamBody;

@@ -1,5 +1,6 @@
 "use strict";
 const {withAppEvents}=require("../../server/talkflow/app-events");
+const { reserveSensitiveAttempt } = require("../../server/talkflow/shared-rate-limit");
 const { createSession, json, rateLimit, readJson, serverConfigured, sessionCookie, verifyPassword, verifySameOrigin } = require("../../server/talkflow/security");
 function validGistId(value) { return /^[a-f0-9]{5,64}$/i.test(String(value || "")); }
 function validFilename(value) { return /^thebox-talkflow-\d{4}-\d{2}\.json$/.test(String(value || "")); }
@@ -42,7 +43,7 @@ module.exports = async (request, response) => {
     return loadGistFile(body, response);
   }
   if (!serverConfigured()) return json(response, 503, { error: { type: "server_not_configured", message: "AI 서버 설정이 필요합니다." } });
-  if (!rateLimit(request, response, "login", 5, 15 * 60 * 1000)) return;
+  if (!await reserveSensitiveAttempt(request, response, "login")) return;
   if (!verifyPassword(body.password)) return json(response, 401, { error: { type: "invalid_credentials", message: "관리자 비밀번호를 확인해 주세요." } });
   response.setHeader("set-cookie", sessionCookie(createSession()));
   json(response, 200, { authenticated: true });
