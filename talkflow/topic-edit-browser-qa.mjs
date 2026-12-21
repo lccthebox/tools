@@ -45,8 +45,12 @@ const requestText = `Make REAL TALK 2 ask about a real experience. ${"Keep the t
 const aiRewrite = "Tell us about a time a small change of plan made your day better.";
 // The model always returns a Page 1 title; the screen takes it only when the editor asked for a title change (12/21).
 const proposedTitle = { en: "A Cosy Get-Together", ko: "아늑한 모임" };
-const contentFrom = draft => ({
-  pageOneTitleEn: proposedTitle.en, pageOneTitleKo: proposedTitle.ko,
+// titleMode: "good" = a usable title, "overlap-once" = first a title that repeats the Article, then a usable one when asked again, "overlap" = always the Article's words.
+let titleMode = "good";
+const retryTitle = { en: "Where Should We Meet?", ko: "어디서 만날까?" };
+const titleFor = (draft, prompt) => { const asked = prompt.repair.issues.some(item => item.location === "page1.title"), overlapping = { en: [draft.page2.title, ...draft.page2.keyWords.map(item => item.en)].join(" ").slice(0, 88), ko: "기사와 같은 제목" }; return titleMode === "good" ? proposedTitle : titleMode === "overlap" ? overlapping : asked ? retryTitle : overlapping; };
+const contentFrom = (draft, prompt) => ({
+  pageOneTitleEn: titleFor(draft, prompt).en, pageOneTitleKo: titleFor(draft, prompt).ko,
   pointSituationKo: draft.page1.point.situation, pointTalkKo: draft.page1.point.talk,
   storyEn: draft.page1.story.en, storyKo: draft.page1.story.ko, keyWords: draft.page1.keyWords,
   quickVoteQuestion: draft.page1.quickVote.question, quickVoteOptions: draft.page1.quickVote.options,
@@ -74,7 +78,7 @@ try {
       if (body.tools?.[0]?.name === "submit_topic_v43_review_check") { checkRequests += 1; const items = JSON.parse(body.messages[0].content).items; await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ checks: items.map(item => ({ id: item.id, reason: "real", real: true })) }) }] }) }); return; }
       if (tool === "submit_topic_v43_review") { reviewRequests += 1; await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ issues: [{ location: "page2.discussion", quote: JSON.parse(body.messages[0].content).draft.page2.discussion[3], message: "Widen question 4.", severity: "minor" }] }) }] }) }); return; }
       contentRequests.push(prompt);
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ stop_reason: "end_turn", content: [{ type: "tool_use", name: tool, input: contentFrom(prompt.repair.previousDraft) }] }) });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ stop_reason: "end_turn", content: [{ type: "tool_use", name: tool, input: contentFrom(prompt.repair.previousDraft, prompt) }] }) });
     });
     await page.goto(`http://127.0.0.1:${server.address().port}`, { waitUntil: "networkidle" });
     await page.evaluate(value => localStorage.setItem("tb_talkflow_v1", JSON.stringify({ [value.date]: value })), topic);
@@ -132,13 +136,36 @@ try {
     assert.ok(contentRequests.at(-1).rules.some(rule => rule.startsWith("PAGE 1 TITLE")), "the model is told when it may change the title");
     assert.equal(contentRequests.at(-1).approvedPlan.titleEn, topic.page1.title.en, "the model is shown the title it is asked to replace");
     assert.ok(await page.getByText(`제목: ${proposedTitle.en}`, { exact: false }).count() > 0, "the notice names the new title");
+    // (5) 12/21: a title that fits the story repeated the Article's words, the page-overlap check refused the topic and the whole edit was lost.
+    const stored = () => page.evaluate(date => JSON.parse(localStorage.getItem("tb_talkflow_v1") || "{}")[date], topic.date);
+    titleMode = "overlap-once";
+    let before = contentRequests.length;
+    await page.locator("#v43-edit-request").fill("제목 다시 바꿔줘");
+    await page.locator("[data-v43-edit-request]").click();
+    await page.waitForFunction(({ date, title }) => JSON.parse(localStorage.getItem("tb_talkflow_v1") || "{}")[date]?.page1?.title?.en === title, { date: topic.date, title: retryTitle.en }, { timeout: 15000 });
+    assert.equal(contentRequests.length, before + 2, "an overlapping title is asked for once more");
+    assert.ok(contentRequests.at(-1).repair.issues.some(item => item.location === "page1.title" && item.message.includes(topic.page2.title.slice(0, 20))), "the second request says why the title was refused");
+    assert.equal((await stored()).reviewCard.final.status, "공개 가능", "the saved topic still passes the page-overlap check");
+    // (6) Still overlapping after the retry: the rest of the edit is kept with the old title, and the notice says why.
+    titleMode = "overlap"; before = contentRequests.length;
+    const keptUpdatedAt = (await stored()).updatedAt;
+    await page.locator("#v43-edit-request").fill("title 한 번 더 바꿔줘");
+    await page.locator("[data-v43-edit-request]").click();
+    await page.waitForFunction(({ date, stamp }) => { const value = JSON.parse(localStorage.getItem("tb_talkflow_v1") || "{}")[date]; return value && value.updatedAt !== stamp; }, { date: topic.date, stamp: keptUpdatedAt }, { timeout: 15000 });
+    const kept = await stored();
+    assert.equal(contentRequests.length, before + 2, "the retry happens only once");
+    assert.deepEqual(kept.page1.title, retryTitle, "a title that still overlaps is not saved");
+    assert.equal(kept.topicPlan.titleEn, retryTitle.en, "the plan title stays with the saved title");
+    assert.equal(kept.reviewCard.final.status, "공개 가능", "the edit is saved in a printable state");
+    assert.match(await page.locator("#notice").textContent(), /제목은 그대로입니다.*2부 기사와 소재 단어가 겹쳐/, "the notice says why the title was not changed");
+    assert.ok(await page.locator("#notice").evaluate(element => element.classList.contains("show")) && await page.waitForTimeout(4000).then(() => page.locator("#notice").evaluate(element => element.classList.contains("show"))), "a long notice stays long enough to read");
     const versions = await page.evaluate(() => JSON.parse(localStorage.getItem("tb_talkflow_versions_v1") || "{}"));
     assert.ok(versions[topic.id]?.length, "the version before the edit request is kept");
     assert.deepEqual(errors, []);
     await page.close();
   }
-  assert.equal(reviewRequests, 9, "each edit request and the re-score are reviewed three times");
-  assert.equal(checkRequests, 9, "each review with a costly issue gets one second look");
+  assert.equal(reviewRequests, 15, "each edit request and the re-score are reviewed three times");
+  assert.equal(checkRequests, 15, "each review with a costly issue gets one second look");
   console.log("PASS topic-edit-browser-qa: direct edits save and reopen review; an edit request changes only what was asked and is re-scored");
 } finally {
   await browser.close();
