@@ -97,10 +97,11 @@
     if(!modelId||AnthropicModels.isRetired(modelId)||!modelById(modelId)){const error=new Error("선택된 AI 모델을 현재 사용할 수 없습니다. 고급 설정에서 사용 가능한 모델을 다시 선택하세요.");error.stage="plan";error.type="model_unavailable";error.modelId=modelId;throw error}
     return modelId;
   }
-  function saveTopics(message="저장했습니다."){
+  function saveTopics(message="저장했습니다.",{preserveDraft=false}={}){
     // When storage is full, the one-time reset backup is the first thing given up for current topics.
+    const editedDate=dirty?activeDate:"";
     const write=()=>localStorage.setItem(KEYS.data,JSON.stringify(topics));
-    try{try{write()}catch(error){if(!localStorage.getItem(KEYS.resetBackup))throw error;localStorage.removeItem(KEYS.resetBackup);write()}dirty=false;localStorage.removeItem(KEYS.drafts);notify(message);render();scheduleServerBackup()}
+    try{try{write()}catch(error){if(!localStorage.getItem(KEYS.resetBackup))throw error;localStorage.removeItem(KEYS.resetBackup);write()}dirty=false;if(!preserveDraft)clearSavedDraft(editedDate);notify(message);render();if(backupSnapshot===null&&aiServerState.authenticated)void restoreServerBackup();else scheduleServerBackup()}
     catch(error){notify(`저장 실패: ${error.message}`,true)}
   }
   // Server copy of the working topics. localStorage stays the editing store; after login the server copy
@@ -127,8 +128,13 @@
     if(backupRunning){scheduleServerBackup();return}
     backupRunning=true;
     try{
-      const fingerprints=Object.fromEntries(Object.entries(topics).map(([date,topic])=>[date,backupFingerprint(topic)]));
-      const upserts=Object.keys(fingerprints).filter(date=>backupSnapshot[date]!==fingerprints[date]).map(date=>({date,topic:topics[date]}));
+      // Only explicitly saved work may leave the browser, including after re-login.
+      const stored=localStorage.getItem(KEYS.data);
+      if(stored===null)return;
+      const saved=JSON.parse(stored);
+      if(!saved||typeof saved!=="object"||Array.isArray(saved))return;
+      const fingerprints=Object.fromEntries(Object.entries(saved).map(([date,topic])=>[date,backupFingerprint(topic)]));
+      const upserts=Object.keys(fingerprints).filter(date=>backupSnapshot[date]!==fingerprints[date]).map(date=>({date,topic:saved[date]}));
       const deletes=Object.keys(backupSnapshot).filter(date=>!(date in fingerprints));
       for(const body of backupBatches(upserts,deletes,fingerprints)){
         const response=await timedFetch("/api/talkflow/admin-topics/",{method:"PUT",credentials:"same-origin",headers:{"content-type":"application/json","x-talkflow-request":"app"},body:JSON.stringify(body)});
@@ -147,11 +153,14 @@
     if(!aiServerState.authenticated){backupSnapshot=null;return null}
     // Logging in again on an open screen: send whatever changed while the session was expired.
     if(backupSnapshot!==null&&!force){backupFailureShown=false;scheduleServerBackup();return 0}
+    if(dirty)return null;
     try{
       const response=await timedFetch("/api/talkflow/admin-topics/",{credentials:"same-origin",headers:{"x-talkflow-request":"app"}});
       if(response.status===401){handleSessionExpired();return null}
       if(!response.ok)return null;
-      const payload=await response.json().catch(()=>null),rows=Array.isArray(payload?.topics)?payload.topics:[],snapshot={},restored=[];
+      const payload=await response.json().catch(()=>null);
+      if(dirty||!Array.isArray(payload?.topics))return null;
+      const rows=payload.topics,snapshot={},restored=[];
       for(const row of rows){
         if(!row?.topic||typeof row.topic!=="object"||row.topic.date!==row.date)continue;
         snapshot[row.date]=backupFingerprint(row.topic);
@@ -159,12 +168,41 @@
         if(!local||String(row.topic.updatedAt||"")>String(local.updatedAt||"")){topics[row.date]=row.topic;restored.push(row.date)}
       }
       backupSnapshot=snapshot;
-      if(restored.length){topics=migrateTopicMap(topics);if(!topics[activeDate])activeDate=Object.keys(topics).sort()[0]||today();saveTopics(`서버 백업에서 ${restored.length}개 토픽을 불러왔습니다.`)}
+      if(restored.length){topics=migrateTopicMap(topics);if(!topics[activeDate])activeDate=Object.keys(topics).sort()[0]||today();saveTopics(`서버 백업에서 ${restored.length}개 토픽을 불러왔습니다.`,{preserveDraft:true})}
       else scheduleServerBackup();
       return restored.length;
     }catch{return null}
   }
   function saveDraft(){if(!dirty)return;try{localStorage.setItem(KEYS.drafts,JSON.stringify({activeDate,topic:topics[activeDate],savedAt:new Date().toISOString()}))}catch{}}
+  function readDraft(){
+    const draft=loadRecord(KEYS.drafts),date=draft?.activeDate;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date||"")||!draft.topic||draft.topic.date!==date||!draft.topic.id)return null;
+    return draft;
+  }
+  function clearSavedDraft(editedDate){
+    const draft=readDraft();
+    if(!draft)return;
+    const saved=topics[draft.activeDate];
+    if(saved?.id===draft.topic.id&&(editedDate===draft.activeDate||JSON.stringify(saved)===JSON.stringify(draft.topic)))localStorage.removeItem(KEYS.drafts);
+  }
+  function renderDraftRecovery(){
+    const button=$("#recover-topic-draft"),draft=readDraft();
+    button.hidden=!draft||dirty||view==="print"||view==="poster";
+    if(draft)button.textContent=`${draft.activeDate} 임시 저장 복구`;
+  }
+  function recoverTopicDraft(){
+    const draft=readDraft();
+    if(!draft||dirty)return;
+    const previous=topics[draft.activeDate];
+    if(previous&&(previous.id!==draft.topic.id||String(previous.updatedAt||"")>String(draft.topic.updatedAt||draft.savedAt||""))){
+      notify("현재 저장본이 임시 저장본보다 새롭거나 다른 토픽입니다. 최신 저장본은 그대로 두었습니다.",true);return;
+    }
+    topics[draft.activeDate]=draft.topic;
+    activeDate=draft.activeDate;dirty=true;
+    navigateTo({section:"topics",view:"month",month:activeDate.slice(0,7),date:activeDate,tab:"review"});
+    drawerDate="";view="admin";render();
+    notify("임시 저장한 편집을 복구했습니다. 내용을 확인한 뒤 저장해 주세요.");
+  }
   function loadRecord(key){try{return JSON.parse(localStorage.getItem(key)||"{}")}catch{return{}}}
   function articleHistoryFor(date){const entries=loadRecord(KEYS.articleHistory)[String(date||"").slice(0,7)];return(Array.isArray(entries)?entries:[]).map(normalizeArticleSource).filter(Boolean)}
   function allArticleHistory(date){const target=String(date||"").slice(0,7),records=loadRecord(KEYS.articleHistory),entries=Object.entries(records).filter(([month])=>/^\d{4}-\d{2}$/.test(month)).sort(([left],[right])=>left===target?-1:right===target?1:right.localeCompare(left)).flatMap(([,items])=>Array.isArray(items)?items:[]).map(normalizeArticleSource).filter(Boolean),seen=new Set;return entries.filter(item=>{const key=item.url||item.titleKey;if(!key||seen.has(key))return false;seen.add(key);return true}).slice(0,240)}
@@ -272,6 +310,7 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
     syncPosterPrintPage();
     document.querySelectorAll(".tab").forEach(button=>{const active=button.dataset.view==="prepare"&&view==="prepare";button.classList.toggle("is-active",active);button.setAttribute("aria-current",active?"page":"false")});
     updateDocumentTitle();
+    renderDraftRecovery();
     bindDynamic();
     if(view==="poster")requestAnimationFrame(()=>{setPosterGridRows();fitPosterPhrases()});
   }
@@ -1352,11 +1391,11 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
   }
 
   async function syncApprovedTopicsForCurrentMonth(){
-    if(!aiServerState.authenticated)return;
+    if(!aiServerState.authenticated||dirty)return;
     const dates=Object.values(topics).filter(topic=>topic?.topicVersion==="topic-v4.3"&&topic.quality?.status==="approved"&&topic.date?.startsWith(monthPrefix())).map(topic=>topic.date);
     if(!dates.length)return;
     const results=await Promise.all(dates.map(date=>publishTopic(date,{announce:false}))),sent=results.filter(result=>result===true).length,stale=results.filter(result=>result==="stale").length;
-    if(sent)saveTopics(`${sent}개의 승인 토픽을 멤버·인쇄 화면에 동기화했습니다.`);
+    if(sent&&!dirty)saveTopics(`${sent}개의 승인 토픽을 멤버·인쇄 화면에 동기화했습니다.`,{preserveDraft:true});
     if(stale)notify(`이 컴퓨터의 토픽 ${stale}개가 서버 최신본보다 오래되어 멤버 화면에 보내지 않았습니다. 새로고침해 최신본을 받아 주세요.`,true);
     if(results.some(result=>result===false))notify("일부 승인 토픽을 공용 인쇄 데이터에 동기화하지 못했습니다.",true);
   }
@@ -1604,6 +1643,7 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
       if(articleSource&&hasCategoryConflict(page1Category,articleSource.category)){notify("지정한 기사와 1부 카테고리가 같습니다. 1부 카테고리를 바꿔 주세요.",true);return}
       await generateAndStore({date,generationMode,topicHint:generationMode==="guided"?topicHint:"",conversationDirection,source,page1Category,articleCategory:articleSource?"auto":articleCategory,articleSource:articleSource||null,avoid:$("#custom-avoid").value.trim()});$("#custom-topic-dialog").close()}finally{submitter.disabled=false}
   });
+  $("#recover-topic-draft").onclick=recoverTopicDraft;
   $("#gist-push").onclick=gistPush;$("#gist-pull").onclick=gistPull;$("#settings-export").onclick=()=>handleAction("export");$("#settings-import").onclick=()=>$("#json-import").click();
   $("#json-import").onchange=event=>{const file=event.target.files?.[0];if(file)importJson(file);event.target.value=""};
   window.addEventListener("beforeunload",event=>{if(dirty){event.preventDefault();event.returnValue=""}});
