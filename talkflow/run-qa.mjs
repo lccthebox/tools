@@ -12,7 +12,8 @@ const root=fileURLToPath(new URL(".",import.meta.url));
 const MANUAL=new Map([
   ["preview-qa.mjs","needs a preview URL argument"],
   ["print-content-fit-qa.mjs","needs exported topic JSON paths"],
-  ["readable-preview-qa.mjs","needs an exported topic file"]
+  ["readable-preview-qa.mjs","needs an exported topic file"],
+  ["shared-rate-limit-sql-qa.mjs","needs TALKFLOW_SQL_WORKTREE and its local Docker SQL-test container"]
 ]);
 
 // Scripts for the pre-v4.3 screens (leader sheets, sample topics, Simple/v2 engines).
