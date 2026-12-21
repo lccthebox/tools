@@ -217,7 +217,7 @@
     versions[topic.id]=[{savedAt:new Date().toISOString(),topic:clone(topic)},...list].slice(0,5);
     localStorage.setItem(KEYS.versions,JSON.stringify(versions));
   }
-  function notify(message,isError=false){const el=$("#notice");if(!el)return;el.textContent=message;el.className=`notice show${isError?" error":""}`;clearTimeout(notify.handle);notify.handle=setTimeout(()=>el.className="notice",3400)}
+  function notify(message,isError=false){const el=$("#notice");if(!el)return;el.textContent=message;el.className=`notice show${isError?" error":""}`;clearTimeout(notify.handle);notify.handle=setTimeout(()=>el.className="notice",Math.min(12000,Math.max(3400,String(message).length*90)))}
   function monthPrefix(){return `${cursor.getFullYear()}-${String(cursor.getMonth()+1).padStart(2,"0")}`}
   function monthFile(kind="json"){return `thebox-talkflow-${monthPrefix()}${kind==="viewer"?"-viewer.html":".json"}`}
   function current(){return topics[activeDate]}
@@ -1278,14 +1278,21 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
     try{
       const retainedStar=TopicV4.canonicalStar(previous.page1?.story?.star),request={...normalizeGenerationRequest({...previous.generationRequest,date:previous.date,articleSource:previous.generationRequest?.articleSource||previous.page2?.source,page1Template:previous.page1?.template==="B"?"B":"A"}),...(previous.page1?.template!=="B"&&TopicV4.STARS.includes(retainedStar)?{retainedStar}:{})},plan=planForGeneration(previous.topicPlan,request),modelId=previous.anthropicModel||settings.anthropicModel;
       if(!plan||!TopicV4.validatePlan(plan,generationTopic(request)).ok)throw new Error("이 토픽의 계획을 다시 쓸 수 없습니다. 전체 다시 생성을 사용해 주세요.");
-      const content=await requestValidatedGenerationStage("content",request,plan,modelId,[{location:"editor request",message:`Editor request (change only this, keep everything else): ${text}`}],previous),fresh=buildTopicFromPlan(request,plan,content,modelId),next=clone(previous);
+      const editIssue={location:"editor request",message:`Editor request (change only this, keep everything else): ${text}`},titleAsked=/제목|타이틀|title/i.test(text),titleOk=value=>typeof value==="string"&&value.trim().length>0&&value.trim().length<=90,separate=topic=>TopicV4.reviewCard(topic).final?.status==="공개 가능";
       // 12/21: "이 제목 바꿔줘" did nothing because the old title was always put back. The title changes only when the request asks for it.
-      const proposedTitle=content?.proposedPageOneTitle,titleAsked=/제목|타이틀|title/i.test(text),titleOk=value=>typeof value==="string"&&value.trim().length>0&&value.trim().length<=90,newTitle=titleAsked&&titleOk(proposedTitle?.en)&&titleOk(proposedTitle?.ko)&&proposedTitle.en.trim()!==String(previous.page1.title?.en||"").trim()?{en:proposedTitle.en.trim(),ko:proposedTitle.ko.trim()}:null;
-      next.page1={...clone(fresh.page1),title:newTitle||clone(previous.page1.title)};next.page2={...clone(fresh.page2),source:clone(previous.page2.source)};next.title=clone(next.page1.title);if(newTitle&&next.topicPlan)next.topicPlan={...next.topicPlan,titleEn:newTitle.en,titleKo:newTitle.ko};
+      const assemble=(content,allowTitle)=>{const fresh=buildTopicFromPlan(request,plan,content,modelId),next=clone(previous),proposed=content?.proposedPageOneTitle,newTitle=allowTitle&&titleAsked&&titleOk(proposed?.en)&&titleOk(proposed?.ko)&&proposed.en.trim()!==String(previous.page1.title?.en||"").trim()?{en:proposed.en.trim(),ko:proposed.ko.trim()}:null;next.page1={...clone(fresh.page1),title:newTitle||clone(previous.page1.title)};next.page2={...clone(fresh.page2),source:clone(previous.page2.source)};next.title=clone(next.page1.title);if(newTitle&&next.topicPlan)next.topicPlan={...next.topicPlan,titleEn:newTitle.en,titleKo:newTitle.ko};return{next,newTitle}};
+      const content=await requestValidatedGenerationStage("content",request,plan,modelId,[editIssue],previous);let{next,newTitle}=assemble(content,true),rejectedTitle="";
+      // 12/21 (later the same day): a title that fits a Christmas story shared words with the Christmas Article, the page-overlap check
+      // refused the topic and the whole edit was thrown away. Ask once for a title without the Article's words; if that fails too, keep the edit and the old title.
+      if(newTitle&&!separate(next)&&separate(assemble(content,false).next)){
+        rejectedTitle=newTitle.en;let retried=null;
+        try{retried=assemble(await requestValidatedGenerationStage("content",request,plan,modelId,[editIssue,{location:"page1.title",message:`The new Page 1 title "${newTitle.en}" shares subject words with the Page 2 Article ("${String(previous.page2?.title||"")}"), so it cannot be printed. Write a different Page 1 title that names the Page 1 situation and uses no word from the Article title, the Article key words or the Article topic. Keep everything else exactly as it is in repair.previousDraft.`}],next),true)}catch(error){console.warn("Title retry skipped",error?.message||error)}
+        if(retried?.newTitle&&separate(retried.next)){({next,newTitle}=retried);rejectedTitle=""}else({next,newTitle}=assemble(content,false));
+      }
       reopenAfterEdit(next);next.quality={...next.quality,score:100,issues:[]};next.updatedAt=new Date().toISOString();next.reviewCard=TopicV4.reviewCard(next);
       try{const review=await requestSelfReview(next,modelId);next.selfReview={passScore:TopicV4.REVIEW_PASS_SCORE,focus:"all",scorePage1:review.scorePage1,scorePage2:review.scorePage2,issues:clone(review.issues),history:[...(previous.selfReview?.history||[]),{scorePage1:review.scorePage1,scorePage2:review.scorePage2}],reviewedAt:new Date().toISOString()}}catch(error){console.warn("Self-review skipped",error?.message||error)}
-      const result=TopicV4.evaluate(next);if(!result.ready)throw Object.assign(new Error("고친 뒤 v4.3 검사를 통과하지 못했습니다."),{issues:result.issues});
-      preserveVersion(previous);topics[previous.date]=next;dirty=true;saveTopics(newTitle?`요청한 부분을 고쳤습니다. 제목: ${newTitle.en}`:titleAsked?"요청한 부분을 고쳤지만 제목은 그대로입니다. 아래 '직접 수정'의 제목 칸에서 바꿀 수 있습니다.":"요청한 부분만 고쳤습니다. 미리보기를 확인해 주세요.");
+      const result=TopicV4.evaluate(next);if(!result.ready)throw Object.assign(new Error(`고친 뒤 v4.3 검사를 통과하지 못했습니다: ${result.issues.slice(0,3).map(item=>item.message).join(" / ")}`),{issues:result.issues});
+      preserveVersion(previous);topics[previous.date]=next;dirty=true;saveTopics(newTitle?`요청한 부분을 고쳤습니다. 제목: ${newTitle.en}`:rejectedTitle?`요청한 부분은 고쳤지만 제목은 그대로입니다. 새 제목 "${rejectedTitle}"이 2부 기사와 소재 단어가 겹쳐 쓸 수 없었습니다. '직접 수정'의 제목 칸에 2부와 겹치지 않는 제목을 적어 주세요.`:titleAsked?"요청한 부분을 고쳤지만 제목은 그대로입니다. 아래 '직접 수정'의 제목 칸에서 바꿀 수 있습니다.":"요청한 부분만 고쳤습니다. 미리보기를 확인해 주세요.");
     }catch(error){notify(`수정 요청 실패: ${error.message||"알 수 없는 오류"}`,true)}finally{generationsInFlight.delete(previous.date)}
   }
   async function regenerateV41Page(page){
