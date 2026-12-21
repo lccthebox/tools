@@ -43,7 +43,10 @@ const directEdit = "What is one thing you always pack for a day out?";
 // 11/12: the manager could not fit a full prompt (3 rows, 1000 characters); a long request must reach the model whole.
 const requestText = `Make REAL TALK 2 ask about a real experience. ${"Keep the tone light and casual for adults of all ages. ".repeat(60)}End of request.`;
 const aiRewrite = "Tell us about a time a small change of plan made your day better.";
+// The model always returns a Page 1 title; the screen takes it only when the editor asked for a title change (12/21).
+const proposedTitle = { en: "A Cosy Get-Together", ko: "아늑한 모임" };
 const contentFrom = draft => ({
+  pageOneTitleEn: proposedTitle.en, pageOneTitleKo: proposedTitle.ko,
   pointSituationKo: draft.page1.point.situation, pointTalkKo: draft.page1.point.talk,
   storyEn: draft.page1.story.en, storyKo: draft.page1.story.ko, keyWords: draft.page1.keyWords,
   quickVoteQuestion: draft.page1.quickVote.question, quickVoteOptions: draft.page1.quickVote.options,
@@ -116,13 +119,26 @@ try {
     assert.equal(contentRequests.length, contentBefore, "re-scoring does not ask for new text");
     assert.equal(rescored.page1.realTalk.join("|"), textBefore, "re-scoring keeps the text");
     assert.deepEqual([rescored.selfReview.scorePage1, rescored.selfReview.scorePage2], [100, 97], "the new score is saved");
+    // (4) 12/21: "제목 바꿔줘" left the old title because the edit always put the previous title back.
+    await page.locator("#v43-edit-request").fill(`${topic.page1.title.en} 이라는 제목 바꿔줘`);
+    await page.locator("[data-v43-edit-request]").click();
+    await page.waitForFunction(({ date, title }) => JSON.parse(localStorage.getItem("tb_talkflow_v1") || "{}")[date]?.page1?.title?.en === title, { date: topic.date, title: proposedTitle.en }, { timeout: 10000 });
+    const retitled = await page.evaluate(date => JSON.parse(localStorage.getItem("tb_talkflow_v1") || "{}")[date], topic.date);
+    assert.deepEqual(retitled.page1.title, proposedTitle, "a title request changes the Page 1 title");
+    assert.deepEqual(retitled.title, proposedTitle, "the topic title follows the Page 1 title");
+    assert.deepEqual([retitled.topicPlan.titleEn, retitled.topicPlan.titleKo], [proposedTitle.en, proposedTitle.ko], "the plan keeps the new title for later edits");
+    assert.equal(retitled.proposedPageOneTitle, undefined, "the proposal itself is not stored on the topic");
+    assert.equal(retitled.page1.realTalk[0], directEdit, "the rest of the topic is kept");
+    assert.ok(contentRequests.at(-1).rules.some(rule => rule.startsWith("PAGE 1 TITLE")), "the model is told when it may change the title");
+    assert.equal(contentRequests.at(-1).approvedPlan.titleEn, topic.page1.title.en, "the model is shown the title it is asked to replace");
+    assert.ok(await page.getByText(`제목: ${proposedTitle.en}`, { exact: false }).count() > 0, "the notice names the new title");
     const versions = await page.evaluate(() => JSON.parse(localStorage.getItem("tb_talkflow_versions_v1") || "{}"));
     assert.ok(versions[topic.id]?.length, "the version before the edit request is kept");
     assert.deepEqual(errors, []);
     await page.close();
   }
-  assert.equal(reviewRequests, 6, "an edited topic is reviewed three times, and three more when re-scored");
-  assert.equal(checkRequests, 6, "each review with a costly issue gets one second look");
+  assert.equal(reviewRequests, 9, "each edit request and the re-score are reviewed three times");
+  assert.equal(checkRequests, 9, "each review with a costly issue gets one second look");
   console.log("PASS topic-edit-browser-qa: direct edits save and reopen review; an edit request changes only what was asked and is re-scored");
 } finally {
   await browser.close();
