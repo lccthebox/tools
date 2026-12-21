@@ -70,7 +70,8 @@ assert.ok(vercel.rewrites?.some(rule=>rule.source==="/api/talkflow/admin-topics/
 
 // App: saves push changed dates, login restores missing topics before publishing sync.
 const app=await readFile(new URL("./app.js",import.meta.url),"utf8");
-assert.match(app,/render\(\);scheduleServerBackup\(\)\}/,"every successful local save schedules a server backup");
+// #83: a save made before the first restore reads the server copy first (so unsaved recovery is not uploaded); every other save schedules the push.
+assert.match(app,/notify\(message\);render\(\);if\(backupSnapshot===null&&aiServerState\.authenticated\)void restoreServerBackup\(\);else scheduleServerBackup\(\)\}/,"every successful local save restores or schedules a server backup");
 assert.match(app,/await restoreServerBackup\(\);await syncApprovedTopicsForCurrentMonth\(\)/,"login restores server topics before the publish sync");
 assert.match(app,/String\(row\.topic\.updatedAt\|\|""\)>String\(local\.updatedAt\|\|""\)/,"a local topic is replaced only by a newer server copy");
 console.log("PASS admin-topic-backup-qa: admin-only backup API, date-scoped deletes, save pushes and login restore");
