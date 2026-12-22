@@ -173,29 +173,52 @@
       return restored.length;
     }catch{return null}
   }
-  function saveDraft(){if(!dirty)return;try{localStorage.setItem(KEYS.drafts,JSON.stringify({activeDate,topic:topics[activeDate],savedAt:new Date().toISOString()}))}catch{}}
-  function readDraft(){
-    const draft=loadRecord(KEYS.drafts),date=draft?.activeDate;
+  // Each document writes only its own draft, including when opened by duplicating a tab.
+  const draftOwner=crypto.randomUUID();
+  const draftPrefix=KEYS.drafts+":";
+  const ownDraftKey=date=>draftPrefix+draftOwner+":"+date;
+  function saveDraft(){
+    if(!dirty)return;
+    try{localStorage.setItem(ownDraftKey(activeDate),JSON.stringify({activeDate,topic:topics[activeDate],savedAt:new Date().toISOString()}))}
+    catch{notify("초안을 이 브라우저에 임시 저장하지 못했습니다. 창을 닫기 전에 내용을 보관해 주세요.",true)}
+  }
+  function readDraft(key){
+    const draft=loadRecord(key),date=draft?.activeDate;
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date||"")||!draft.topic||draft.topic.date!==date||!draft.topic.id)return null;
     return draft;
   }
+  function draftEntries(){
+    try{
+      return Object.keys(localStorage).filter(key=>key===KEYS.drafts||key.startsWith(draftPrefix))
+        .map(key=>({key,draft:readDraft(key)})).filter(entry=>entry.draft)
+        .sort((a,b)=>String(b.draft.savedAt||"").localeCompare(String(a.draft.savedAt||"")));
+    }catch{return[]}
+  }
   function clearSavedDraft(editedDate){
-    const draft=readDraft();
-    if(!draft)return;
-    const saved=topics[draft.activeDate];
-    if(saved?.id===draft.topic.id&&(editedDate===draft.activeDate||JSON.stringify(saved)===JSON.stringify(draft.topic)))localStorage.removeItem(KEYS.drafts);
+    if(!editedDate)return;
+    const key=ownDraftKey(editedDate),draft=readDraft(key);
+    if(draft&&topics[editedDate]?.id===draft.topic.id)localStorage.removeItem(key);
   }
   function renderDraftRecovery(){
-    const button=$("#recover-topic-draft"),draft=readDraft();
-    button.hidden=!draft||dirty||view==="print"||view==="poster";
-    if(draft)button.textContent=`${draft.activeDate} 임시 저장 복구`;
+    const button=$("#recover-topic-draft"),select=$("#topic-draft-choice"),selected=select.value;
+    const entries=dirty||view==="print"||view==="poster"?[]:draftEntries();
+    select.replaceChildren(...entries.map(({key,draft},index)=>{
+      const time=Date.parse(draft.savedAt||"");
+      return new Option(draft.activeDate+" · "+(Number.isFinite(time)?new Date(time).toLocaleTimeString("ko-KR"):"이전 초안")+" · "+(index+1),key);
+    }));
+    if(entries.some(entry=>entry.key===selected))select.value=selected;
+    select.hidden=entries.length<2;
+    button.hidden=entries.length===0;
+    $("#download-topic-draft").hidden=entries.length===0;
+    button.textContent=entries.length===1?entries[0].draft.activeDate+" 임시 저장 복구":"선택한 임시 저장 복구";
   }
   function recoverTopicDraft(){
-    const draft=readDraft();
-    if(!draft||dirty)return;
+    const draft=readDraft($("#topic-draft-choice").value);
+    if(!draft||dirty){renderDraftRecovery();return;}
+    const localSaved=loadRecord(KEYS.data)[draft.activeDate];
     const previous=topics[draft.activeDate];
-    if(previous&&(previous.id!==draft.topic.id||String(previous.updatedAt||"")>String(draft.topic.updatedAt||draft.savedAt||""))){
-      notify("현재 저장본이 임시 저장본보다 새롭거나 다른 토픽입니다. 최신 저장본은 그대로 두었습니다.",true);return;
+    if([previous,localSaved].some(topic=>topic&&(topic.id!==draft.topic.id||String(topic.updatedAt||"")>String(draft.topic.updatedAt||draft.savedAt||"")))){
+      notify("최신 저장본은 그대로 유지했습니다. 이전 초안은 내려받을 수 있습니다.",true);return;
     }
     topics[draft.activeDate]=draft.topic;
     activeDate=draft.activeDate;dirty=true;
@@ -1653,6 +1676,12 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
       await generateAndStore({date,generationMode,topicHint:generationMode==="guided"?topicHint:"",conversationDirection,source,page1Category,articleCategory:articleSource?"auto":articleCategory,articleSource:articleSource||null,avoid:$("#custom-avoid").value.trim()});$("#custom-topic-dialog").close()}finally{submitter.disabled=false}
   });
   $("#recover-topic-draft").onclick=recoverTopicDraft;
+  $("#download-topic-draft").onclick=()=>{
+    const draft=readDraft($("#topic-draft-choice").value);
+    if(draft)download("talkflow-draft-"+draft.activeDate+".json",JSON.stringify(draft.topic,null,2),"application/json");
+    else renderDraftRecovery();
+  };
+  window.addEventListener("storage",event=>{if(!event.key||event.key===KEYS.drafts||event.key.startsWith(draftPrefix))renderDraftRecovery()});
   $("#gist-push").onclick=gistPush;$("#gist-pull").onclick=gistPull;$("#settings-export").onclick=()=>handleAction("export");$("#settings-import").onclick=()=>$("#json-import").click();
   $("#json-import").onchange=event=>{const file=event.target.files?.[0];if(file)importJson(file);event.target.value=""};
   window.addEventListener("beforeunload",event=>{if(dirty){event.preventDefault();event.returnValue=""}});
