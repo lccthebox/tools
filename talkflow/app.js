@@ -20,6 +20,7 @@
   let legacyApiKeyPresent=false,aiServerState={checked:false,configured:false,authenticated:false,model:"Claude Sonnet 4.6"};
   let topicViewsByDate={},topicViewsMonth="";
   let topics=loadTopics(),settings=loadSettings(),activeDate=Object.keys(topics).sort()[0]||today(),cursor=new Date("2026-08-01T12:00:00"),view="prepare",prepareMode="tasks",prepareFilter="all",drawerDate="",drawerReturnFocusDate="",detailTab="review",previewPage="1",previewZoom="fit",settingsPanel="ai",historyIndex=0,isRestoringRoute=false,dirty=false;
+  let savedTopicBase=loadRecord(KEYS.data);
   let printDates=new Set();
   let publishedPrint={active:false,loading:false,error:"",copies:1};
   const generationsInFlight=new Set();
@@ -97,11 +98,11 @@
     if(!modelId||AnthropicModels.isRetired(modelId)||!modelById(modelId)){const error=new Error("선택된 AI 모델을 현재 사용할 수 없습니다. 고급 설정에서 사용 가능한 모델을 다시 선택하세요.");error.stage="plan";error.type="model_unavailable";error.modelId=modelId;throw error}
     return modelId;
   }
-  function saveTopics(message="저장했습니다.",{preserveDraft=false}={}){
+  function saveTopics(message="저장했습니다.",{preserveDraft=false,snapshot=topics,editedTopicDate=null}={}){
     // When storage is full, the one-time reset backup is the first thing given up for current topics.
     const editedDate=dirty?activeDate:"";
-    const write=()=>localStorage.setItem(KEYS.data,JSON.stringify(topics));
-    try{try{write()}catch(error){if(!localStorage.getItem(KEYS.resetBackup))throw error;localStorage.removeItem(KEYS.resetBackup);write()}dirty=false;if(!preserveDraft)clearSavedDraft(editedDate);notify(message);render();if(backupSnapshot===null&&aiServerState.authenticated)void restoreServerBackup();else scheduleServerBackup()}
+    const write=()=>localStorage.setItem(KEYS.data,JSON.stringify(snapshot));
+    try{try{write()}catch(error){if(!localStorage.getItem(KEYS.resetBackup))throw error;localStorage.removeItem(KEYS.resetBackup);write()}if(editedTopicDate)savedTopicBase[editedTopicDate]=clone(snapshot[editedTopicDate]);else savedTopicBase=clone(snapshot);dirty=false;if(!preserveDraft)clearSavedDraft(editedDate);notify(message);render();if(backupSnapshot===null&&aiServerState.authenticated)void restoreServerBackup();else scheduleServerBackup()}
     catch(error){notify(`저장 실패: ${error.message}`,true)}
   }
   // Server copy of the working topics. localStorage stays the editing store; after login the server copy
@@ -177,9 +178,34 @@
   const draftOwner=crypto.randomUUID();
   const draftPrefix=KEYS.drafts+":";
   const ownDraftKey=date=>draftPrefix+draftOwner+":"+date;
+  const topicVersion=topic=>topic?{id:topic.id,updatedAt:topic.updatedAt??null}:null;
+  let directSavePending=false;
+  async function saveDirectTopic(prepare){
+    if(directSavePending)return;
+    const date=activeDate,topic=topics[date];
+    if(!topic)return;
+    const write=()=>{
+      if(activeDate!==date||topics[date]!==topic)return;
+      const stored=JSON.parse(localStorage.getItem(KEYS.data)||"{}");
+      if(JSON.stringify(stored[date])!==JSON.stringify(savedTopicBase[date])){
+        notify("다른 탭에서 먼저 저장했습니다. 최신 저장본은 그대로 두었고, 이 탭의 편집은 초안으로 남아 있습니다.",true);
+        return;
+      }
+      const message=prepare(topic);
+      topic.updatedAt=new Date().toISOString();
+      dirty=true;
+      saveTopics(message,{snapshot:{...stored,[date]:topic},editedTopicDate:date});
+    };
+    directSavePending=true;
+    try{
+      if(navigator.locks)await navigator.locks.request(KEYS.data,write);
+      else write();
+    }catch(error){notify(`저장 실패: ${error.message}`,true)}
+    finally{directSavePending=false}
+  }
   function saveDraft(){
     if(!dirty)return;
-    try{localStorage.setItem(ownDraftKey(activeDate),JSON.stringify({activeDate,topic:topics[activeDate],savedAt:new Date().toISOString()}))}
+    try{localStorage.setItem(ownDraftKey(activeDate),JSON.stringify({activeDate,topic:topics[activeDate],baseVersion:topicVersion(savedTopicBase[activeDate]),savedAt:new Date().toISOString()}))}
     catch{notify("초안을 이 브라우저에 임시 저장하지 못했습니다. 창을 닫기 전에 내용을 보관해 주세요.",true)}
   }
   function readDraft(key){
@@ -217,7 +243,8 @@
     if(!draft||dirty){renderDraftRecovery();return;}
     const localSaved=loadRecord(KEYS.data)[draft.activeDate];
     const previous=topics[draft.activeDate];
-    if([previous,localSaved].some(topic=>topic&&(topic.id!==draft.topic.id||String(topic.updatedAt||"")>String(draft.topic.updatedAt||draft.savedAt||"")))){
+    const baseChanged=Object.hasOwn(draft,"baseVersion")&&JSON.stringify(draft.baseVersion)!==JSON.stringify(topicVersion(localSaved));
+    if(baseChanged||[previous,localSaved].some(topic=>topic&&(topic.id!==draft.topic.id||String(topic.updatedAt||"")>String(draft.topic.updatedAt||draft.savedAt||"")))){
       notify("최신 저장본은 그대로 유지했습니다. 이전 초안은 내려받을 수 있습니다.",true);return;
     }
     topics[draft.activeDate]=draft.topic;
@@ -1013,7 +1040,7 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
   }
   function confirmDirty(){return!dirty||confirm("저장하지 않은 변경사항이 있습니다. 이동할까요?")}
   function handleAction(action){
-    if(action==="save")saveTopics();
+    if(action==="save")void saveDirectTopic(()=>"저장했습니다.");
     if(action==="validate"){const r=validateTopic(current());current().quality={status:r.status==="approved"?"approved":"review",score:r.score,issues:r.issues};dirty=true;saveTopics("품질검사를 완료하고 저장했습니다.")}
     if(action==="delete")deleteTopic();
     if(action==="create")createTopic(activeDate);
@@ -1289,8 +1316,11 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
     }catch(error){notify(`다시 검수하지 못했습니다: ${error?.message||"잠시 후 다시 시도해 주세요."}`,true)}finally{generationsInFlight.delete(topic.date)}
   }
   function saveV43DirectEdit(){
-    const topic=current();if(!topic)return;const reopened=reopenAfterEdit(topic);topic.reviewCard=TopicV4.reviewCard(topic);topic.updatedAt=new Date().toISOString();dirty=true;
-    saveTopics(reopened?"직접 수정을 저장했습니다. 다시 승인해 주세요.":"직접 수정을 저장했습니다.");render();
+    void saveDirectTopic(topic=>{
+      const reopened=reopenAfterEdit(topic);
+      topic.reviewCard=TopicV4.reviewCard(topic);
+      return reopened?"직접 수정을 저장했습니다. 다시 승인해 주세요.":"직접 수정을 저장했습니다.";
+    });
   }
   async function requestV43Edit(){
     const previous=current(),text=String(document.querySelector("#v43-edit-request")?.value||"").trim().slice(0,3800);
