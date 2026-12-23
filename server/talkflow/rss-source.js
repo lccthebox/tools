@@ -1,29 +1,24 @@
 "use strict";
 
+// 12/23: 15 of the 23 feeds had no recent Article. Google News searches carry a headline without a summary, so the
+// Article text would have to be invented; use publisher feeds with a real summary instead.
+// Order matters: an Article listed by two feeds keeps the category of the first one, so narrow sections come first.
 const FEEDS = Object.freeze([
-  { publisher: "Reddit · Parenting", category: "RELATIONSHIPS & FAMILY", url: "https://www.reddit.com/r/Parenting/top/.rss?t=month" },
+  { publisher: "The Guardian · Family", category: "RELATIONSHIPS & FAMILY", url: "https://www.theguardian.com/lifeandstyle/family/rss" },
+  { publisher: "The Guardian · Friendship", category: "RELATIONSHIPS & FAMILY", url: "https://www.theguardian.com/lifeandstyle/friendship/rss" },
+  { publisher: "The Guardian · Work-Life Balance", category: "WORK & CAREER", url: "https://www.theguardian.com/money/work-life-balance/rss" },
+  { publisher: "The Guardian · Pets", category: "LIFE", url: "https://www.theguardian.com/lifeandstyle/pets/rss" },
+  { publisher: "The Guardian · Home & Garden", category: "LIFE", url: "https://www.theguardian.com/lifeandstyle/home-and-garden/rss" },
+  { publisher: "The Guardian · Fashion", category: "SOCIAL TRENDS", url: "https://www.theguardian.com/fashion/rss" },
+  { publisher: "NPR · Food", category: "DINING & LIFESTYLE", url: "https://feeds.npr.org/1053/rss.xml" },
   { publisher: "BBC News · Technology", category: "TECH & DIGITAL", url: "https://feeds.bbci.co.uk/news/technology/rss.xml" },
   { publisher: "BBC News · Business", category: "CONSUMER & ECONOMY", url: "https://feeds.bbci.co.uk/news/business/rss.xml" },
   { publisher: "BBC News · Entertainment & Arts", category: "CULTURE", url: "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml" },
-  { publisher: "BBC News · Magazine", category: "LIFE", url: "https://feeds.bbci.co.uk/news/magazine/rss.xml" },
   { publisher: "The Guardian · Life & Style", category: "DINING & LIFESTYLE", url: "https://www.theguardian.com/lifeandstyle/rss" },
   { publisher: "The Guardian · Culture", category: "CULTURE", url: "https://www.theguardian.com/culture/rss" },
   { publisher: "The Guardian · Travel", category: "DINING & LIFESTYLE", url: "https://www.theguardian.com/travel/rss" },
   { publisher: "The Guardian · Money", category: "CONSUMER & ECONOMY", url: "https://www.theguardian.com/money/rss" },
-  { publisher: "NPR · Arts & Life", category: "CULTURE", url: "https://feeds.npr.org/1008/rss.xml" },
-  { publisher: "Google News · Lifestyle", category: "DINING & LIFESTYLE", url: "https://news.google.com/rss/search?q=lifestyle+when%3A3m&hl=en-US&gl=US&ceid=US:en" },
-  { publisher: "Google News · Culture", category: "CULTURE", url: "https://news.google.com/rss/search?q=culture+entertainment+when%3A3m&hl=en-US&gl=US&ceid=US:en" },
-  { publisher: "Google News · Community", category: "SOCIAL TRENDS", url: "https://news.google.com/rss/search?q=community+everyday+life+when%3A3m&hl=en-US&gl=US&ceid=US:en" },
-  { publisher: "Google News · Work & Life", category: "WORK & CAREER", url: "https://news.google.com/rss/search?q=workplace+routine+when%3A3m&hl=en-US&gl=US&ceid=US:en" },
-  { publisher: "Google News · Home Cooking", category: "DINING & LIFESTYLE", url: "https://news.google.com/rss/search?q=home+cooking+tips+when%3A3m&hl=en-US&gl=US&ceid=US:en" },
-  { publisher: "Google News · Travel Tips", category: "DINING & LIFESTYLE", url: "https://news.google.com/rss/search?q=travel+tips+everyday+when%3A3m&hl=en-US&gl=US&ceid=US:en" },
-  { publisher: "Google News · Household Money", category: "CONSUMER & ECONOMY", url: "https://news.google.com/rss/search?q=household+budget+saving+money+when%3A3m&hl=en-US&gl=US&ceid=US:en" },
-  { publisher: "Google News · Hobbies", category: "CULTURE", url: "https://news.google.com/rss/search?q=new+hobby+trend+when%3A3m&hl=en-US&gl=US&ceid=US:en" },
-  { publisher: "Google News · Pets", category: "LIFE", url: "https://news.google.com/rss/search?q=pet+owners+daily+life+when%3A3m&hl=en-US&gl=US&ceid=US:en" },
-  { publisher: "Google News · Friendship", category: "RELATIONSHIPS & FAMILY", url: "https://news.google.com/rss/search?q=friendship+social+life+when%3A3m&hl=en-US&gl=US&ceid=US:en" },
-  { publisher: "Google News · Phones & Apps", category: "TECH & DIGITAL", url: "https://news.google.com/rss/search?q=smartphone+apps+daily+life+when%3A3m&hl=en-US&gl=US&ceid=US:en" },
-  { publisher: "Google News · Neighbourhood Life", category: "SOCIAL TRENDS", url: "https://news.google.com/rss/search?q=neighbors+community+daily+life+when%3A3m&hl=en-US&gl=US&ceid=US:en" },
-  { publisher: "Google News · Shopping Habits", category: "CONSUMER & ECONOMY", url: "https://news.google.com/rss/search?q=shopping+habits+consumers+when%3A3m&hl=en-US&gl=US&ceid=US:en" }
+  { publisher: "NPR · Arts & Life", category: "CULTURE", url: "https://feeds.npr.org/1008/rss.xml" }
 ]);
 const CACHE_MS = 10 * 60 * 1000;
 const ARTICLE_WINDOW_MS = 90 * 24 * 60 * 60 * 1000;
@@ -182,10 +177,15 @@ function selectArticle(articles, now, options) {
   return leastUsedCategory.filter(article => Number(publisherCounts[article.publisher] || 0) === lowestPublisherCount).sort((left, right) => selectionScore(right, usedCategories, categoryCounts, now) - selectionScore(left, usedCategories, categoryCounts, now))[0] || null;
 }
 
+function uniqueArticles(articles) {
+  const seen = new Set();
+  return articles.filter(article => !seen.has(article.url) && seen.add(article.url));
+}
+
 async function loadArticles(fetchImpl, now) {
   if (!cache.articles || cache.expiresAt <= now) {
     const results = await Promise.allSettled(FEEDS.map(feed => fetchFeed(feed, fetchImpl)));
-    cache.articles = results.flatMap(result => result.status === "fulfilled" ? result.value : []).sort((left, right) => Date.parse(right.publishedAt) - Date.parse(left.publishedAt));
+    cache.articles = uniqueArticles(results.flatMap(result => result.status === "fulfilled" ? result.value : [])).sort((left, right) => Date.parse(right.publishedAt) - Date.parse(left.publishedAt));
     cache.expiresAt = now + CACHE_MS;
   }
   return cache.articles;
