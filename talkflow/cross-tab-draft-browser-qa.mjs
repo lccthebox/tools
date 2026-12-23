@@ -79,6 +79,8 @@ try {
   assert.equal(await field(b).inputValue(), "Synthetic tab B edit");
 
   await b.locator("[data-v43-save]").click();
+  // The save waits for a cross-tab lock, so it finishes just after the click.
+  await b.waitForFunction(() => !Object.keys(localStorage).some(key => key.startsWith("tb_talkflow_drafts_v1") && JSON.parse(localStorage.getItem(key)).topic.page1.realTalk[0] === "Synthetic tab B edit"), null, { timeout: 5000 }).catch(() => {});
   assert.ok((await texts(a)).includes("Synthetic tab A edit"), "saving tab B does not remove tab A draft");
   assert.ok(!(await texts(a)).includes("Synthetic tab B edit"), "saving tab B clears only its draft");
   await a.goto(origin);

@@ -97,6 +97,8 @@ try {
     // (1) Direct edit
     await page.locator('[data-v43-path="page1.realTalk.0"]').fill(directEdit);
     await page.locator("[data-v43-save]").click();
+    // The save waits for a cross-tab lock, so it finishes just after the click.
+    await page.waitForFunction(([date, text]) => JSON.parse(localStorage.getItem("tb_talkflow_v1") || "{}")[date]?.page1?.realTalk?.[0] === text, [topic.date, directEdit], { timeout: 5000 }).catch(() => {});
     const saved = await page.evaluate(date => JSON.parse(localStorage.getItem("tb_talkflow_v1") || "{}")[date], topic.date);
     assert.equal(saved.page1.realTalk[0], directEdit, "a direct edit is saved");
     assert.equal(saved.quality.status, "review", "editing an approved topic sends it back to review");
