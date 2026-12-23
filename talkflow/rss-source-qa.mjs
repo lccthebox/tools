@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { ARTICLE_WINDOW_MS, FEEDS, articleIdentity, clearCache, latestArticle, parseRss, pinnedArticle, safeUrl, selectArticle } from "../server/talkflow/rss-source.js";
 
-assert.ok(FEEDS.length >= 23, "the Article picker must aggregate a broad multi-publisher RSS pool");
+assert.ok(FEEDS.length >= 15, "the Article picker must aggregate a broad multi-publisher RSS pool");
+// 12/23: 13 Google News searches answered 200 with no items (when:3m) and nobody noticed; they also have no summary to write from.
+assert.ok(!FEEDS.some(feed => /news\.google\.com/i.test(feed.url)), "Google News items carry only a headline, so the Article text would be invented");
+assert.equal(new Set(FEEDS.map(feed => feed.url)).size, FEEDS.length, "every feed is listed once");
+for (const category of ["SOCIAL TRENDS", "CULTURE", "LIFE", "RELATIONSHIPS & FAMILY", "DINING & LIFESTYLE", "WORK & CAREER", "TECH & DIGITAL", "CONSUMER & ECONOMY"]) assert.ok(FEEDS.some(feed => feed.category === category), `${category} needs at least one feed`);
 assert.ok(!FEEDS.some(feed => /explainlikeimfive/i.test(feed.url)), "12/3 review: science-trivia boards are fun to read but give adults little to talk about");
 assert.equal(ARTICLE_WINDOW_MS, 90 * 24 * 60 * 60 * 1000, "weekly and monthly popular Articles remain eligible for ninety days");
 
@@ -16,6 +20,9 @@ const latest = await latestArticle(async () => new Response(xml, { status: 200 }
 assert.equal(latest.title, "Newest story");
 assert.equal(latest.publisher.length > 0, true);
 assert.equal(latest.url, "https://news.example/newest");
+// The same Article sits in a narrow section and in the broad Life & Style feed: it must not return under the second category.
+clearCache();
+await assert.rejects(latestArticle(async () => new Response(xml, { status: 200 }), Date.parse("2026-09-23T13:00:00Z"), { excludedCategories: [FEEDS[0].category] }), { code: "rss_unavailable" }, "a repeated Article keeps the category of the first feed only");
 const alternate = await latestArticle(async () => new Response(xml, { status: 200 }), Date.parse("2026-09-23T13:00:00Z"), [latest.url]);
 assert.equal(alternate.url, "https://news.example/older", "monthly generation must receive a different Article source after the latest source was used");
 assert.equal(safeUrl("https://news.example/article?utm_source=test&ref=menu#story"), "https://news.example/article?ref=menu");
