@@ -11,8 +11,12 @@ module.exports=async function handler(request,response){
   if(request.method==="GET"){
     if(!requireSession(request,response)||!rateLimit(request,response,"manager-topic-views",60,60*1000))return;
     const month=String(request.query?.month||"");
-    if(!/^\d{4}-\d{2}$/.test(month)){json(response,400,{error:{type:"invalid_request",message:"조회할 달을 확인해 주세요."}});return}
+    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){json(response,400,{error:{type:"invalid_request",message:"조회할 달을 확인해 주세요."}});return}
     if(!Topics.configuration().configured){json(response,503,{error:{type:"shared_topic_store_not_configured",message:"공유 토픽 저장소 설정이 필요합니다."}});return}
+    if(String(request.query?.published||"")==="1"){
+      try{json(response,200,{topics:await Topics.publishedMonth(month)})}catch(error){Topics.recordFailure("published-topics-month",error);json(response,502,{error:{type:"shared_topic_store_failed",message:"공개된 토픽을 불러오지 못했습니다."}})}
+      return;
+    }
     try{
       const result=await Topics.managerTopicViews(month);
       const views=Object.fromEntries(Object.entries(result?.views||{}).filter(([date,count])=>/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isInteger(count)&&count>=0));

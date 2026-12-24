@@ -46,7 +46,7 @@ async function managerTopicViews(month){const {serviceKey}=configuration();retur
 
 function publishableTopic(topic){
   const copy=value=>JSON.parse(JSON.stringify(value??null));
-  if(topic.topicVersion==="topic-v4.3")return{id:String(topic.id||""),date:String(topic.date||""),topicVersion:"topic-v4.3",updatedAt:String(topic.updatedAt||""),title:copy(topic.title),category:copy(topic.category),generationEngine:String(topic.generationEngine||""),page1:copy(topic.page1),page2:copy(topic.page2)};
+  if(topic.topicVersion==="topic-v4.3")return TopicV4.publishedCopy(topic);
   return{id:String(topic.id||""),date:String(topic.date||""),title:copy(topic.title),category:copy(topic.category),style:String(topic.style||""),generationEngine:String(topic.generationEngine||""),session1:{story:copy(topic.session1?.story),easyTalk:copy(topic.session1?.easyTalk||[]),realTalk:copy(topic.session1?.realTalk||[]),expressions:copy(topic.session1?.expressions||[]),quickVote:copy(topic.session1?.quickVote)},session2:{reset:copy(topic.session2?.reset),activity:copy(topic.session2?.activity),groupResult:copy(topic.session2?.groupResult),thinkHarder:copy(topic.session2?.thinkHarder),finalQuestion:copy(topic.session2?.finalQuestion)}};
 }
 
@@ -54,6 +54,14 @@ async function publishTopic(topic){
   const {serviceKey}=configuration(),published=publishableTopic(TopicV4.migrateLegacyRmTopic(topic)),publishedAt=new Date().toISOString();
   await supabaseRequest("talkflow_published_topics?on_conflict=date",{key:serviceKey,method:"POST",prefer:"resolution=merge-duplicates,return=representation",body:{date:published.date,topic:published,published_at:publishedAt}});
   return{publishedAt};
+}
+
+// Stored rows as they are (not migrated), so the admin page can tell which topics differ from the member copy.
+async function publishedMonth(month){
+  const {serviceKey}=configuration(),[year,number]=String(month).split("-").map(Number),next=new Date(Date.UTC(year,number,1)).toISOString().slice(0,10);
+  const rows=await supabaseRequest(`talkflow_published_topics?date=gte.${month}-01&date=lt.${next}&select=date%2Ctopic&order=date.asc`,{key:serviceKey,method:"GET",retries:1});
+  if(!Array.isArray(rows))throw new Error("shared_topic_store_failed");
+  return rows.filter(row=>row?.topic).map(row=>row.topic);
 }
 
 // Newest known edit time of a date: the admin backup (saved by the browser that edits) and the published copy.
@@ -104,4 +112,4 @@ async function boardTopic(date){
   return JSON.parse(JSON.stringify(topic));
 }
 
-module.exports={configuration,listAdminTopicBackups,saveAdminTopicBackups,deleteAdminTopicBackups,memberLogin,memberHandoff,memberTopics,memberProgress,memberTopicView,managerTopicViews,publishableTopic,publishTopic,latestTopicUpdate,deletePublishedTopic,deleteLegacyPublishedTopics,boardTopic,recordFailure,__test:{supabaseRequest,recordFailure}};
+module.exports={configuration,listAdminTopicBackups,saveAdminTopicBackups,deleteAdminTopicBackups,memberLogin,memberHandoff,memberTopics,memberProgress,memberTopicView,managerTopicViews,publishableTopic,publishTopic,publishedMonth,latestTopicUpdate,deletePublishedTopic,deleteLegacyPublishedTopics,boardTopic,recordFailure,__test:{supabaseRequest,recordFailure}};
