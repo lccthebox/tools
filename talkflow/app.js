@@ -1452,9 +1452,23 @@ function canPreviewTopic(topic){if(!topic||["running","failed","interrupted"].in
     topic.publishedAt=payload.publishedAt;if(announce)saveTopics("캘린더 승인 토픽을 멤버·인쇄 화면에 동기화했습니다.");return true;
   }
 
+  // The month's member copies by date, or null when they could not be read.
+  async function loadPublishedCopies(month){
+    try{
+      const response=await timedFetch(`/api/talkflow/published-topics?month=${encodeURIComponent(month)}&published=1`,{credentials:"same-origin"});
+      const payload=await response.json().catch(()=>null);
+      return response.ok&&Array.isArray(payload?.topics)?new Map(payload.topics.map(topic=>[topic?.date,topic])):null;
+    }catch{return null}
+  }
+  // Sends only topics that differ from what members already see. If the member copies cannot be read, sends all as before.
   async function syncApprovedTopicsForCurrentMonth(){
     if(!aiServerState.authenticated||dirty)return;
-    const dates=Object.values(topics).filter(topic=>topic?.topicVersion==="topic-v4.3"&&topic.quality?.status==="approved"&&topic.date?.startsWith(monthPrefix())).map(topic=>topic.date);
+    const approved=Object.values(topics).filter(topic=>topic?.topicVersion==="topic-v4.3"&&topic.quality?.status==="approved"&&topic.date?.startsWith(monthPrefix())).map(topic=>topic.date);
+    if(!approved.length)return;
+    const published=await loadPublishedCopies(approved[0].slice(0,7));
+    // Editing may have started while waiting; unsaved text must not reach members.
+    if(!aiServerState.authenticated||dirty)return;
+    const dates=approved.filter(date=>topics[date]&&!(published&&TopicV4.samePublishedCopy(topics[date],published.get(date))));
     if(!dates.length)return;
     const results=await Promise.all(dates.map(date=>publishTopic(date,{announce:false}))),sent=results.filter(result=>result===true).length,stale=results.filter(result=>result==="stale").length;
     if(sent&&!dirty)saveTopics(`${sent}개의 승인 토픽을 멤버·인쇄 화면에 동기화했습니다.`,{preserveDraft:true});
