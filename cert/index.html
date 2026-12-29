@@ -2,6 +2,9 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<meta name="copyright" content="© THEBOX">
+<meta name="build-ref" content="1478d860f2a66af5">
+<style>:root{--r-1019957235c4:1}.site-copyright{margin:0;padding:16px;text-align:center;font-size:12px;line-height:1.5;color:#5f6673}@media print{.site-copyright{display:none}}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>THE BOX · 제출서류 신청하기</title>
 
@@ -837,5 +840,6 @@ function post(data){
   }).then(async response=>{if(!response.ok)throw new Error('접수 서버 응답 오류');const result=await response.json();if(!result||typeof result.ok!=='boolean')throw new Error('접수 응답을 확인하지 못했습니다.');return result;}).finally(()=>clearTimeout(timer));
 }
 </script>
+<p class="site-copyright">© THEBOX. All rights reserved.</p>
 </body>
 </html>
