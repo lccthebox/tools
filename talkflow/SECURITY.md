@@ -22,7 +22,19 @@
 - generation tools: `submit_simple_topic_plan`, `submit_simple_content` only
 - connection probe와 고정 prefix의 이전 Talk Flow repair 요청 외 임의 prompt는 거부
 
-서버리스 인메모리 제한은 인스턴스 단위 최소 방어입니다. 공개 범위를 확대하거나 여러 관리자가 사용하게 되면 Vercel Firewall 또는 내구성 있는 rate-limit store를 추가합니다.
+관리자 로그인과 messages는 `server/talkflow/shared-rate-limit.js`가 공용 DB의 `reserve_talkflow_sensitive_rate_limit` RPC로 횟수를 예약합니다. 여러 서버 인스턴스가 같은 환경·scope·주소의 제한을 공유합니다. login은 900초5회, messages는60초30회이며 models·회원·Gist의 별도 기존 정책은 이 공유 제한과 구분합니다.
+
+- 키는 버전·환경·scope·정규화 주소를 구분한 비식별 값입니다. 원주소·비밀번호·세션·API key·본문을 제한 표나 이 문서에 기록하지 않습니다. production/preview/development는 분리합니다.
+- 저장소는 private schema/RLS 및 직접 권한 회수로 보호하고 RPC 실행은 service_role 전용입니다. 브라우저가 이 RPC를 직접 호출하지 않습니다.
+- 응답 본문 확인까지 최대2초, 자동 재시도0입니다. 설정·RPC 응답·제한 확인에 실패하면 `rate_limit_unavailable`/503으로 막습니다. 실패했다는 이유로 더 허용하거나 세션을 로그아웃시키지 않습니다.
+- 인메모리 캐시는 DB가 이미 거절한 결과만 최대1024키로 짧게 기억합니다. 로컬 카운터가 새 허용량을 주는 구조가 아닙니다.
+- IPv6는 현재 주소 단위 정책입니다. /64 집계와 DB 잠금 대기 상한은 공용망 영향·기존 계약을 고려해 rate-v2 또는 실제 경합/지연 관측 시 다룬다는 기존 수용 조건을 유지합니다. 이번 문서 정리는 정책을 변경하지 않습니다.
+
+SQL은2026-12-16 사용자가 적용했고 당시 권한·본문·원장 확인 및 tools PR82 운영 반영이 완료됐습니다. 공식 SQL·최종 시험·독립 검토·적용 증거는 [thebox-admin 기록](https://github.com/lccthebox/thebox-admin/blob/main/docs/quality/TALKFLOW-SHARED-LIMITER-RECORD-20261229.md)에서 관리합니다. 생성 적용파일은 과거 적용 기록이며 다시 실행하라는 안내가 아닙니다. 이 문서는2026-12-29 기존 기록·현재 소스 계약을 대조한 것이며 운영을 새로 조회한 결과가 아닙니다.
+
+## Browser resource policy
+
+`vercel.json`의 object/base/frame CSP는 강제 정책이고, script/style/connect 등 자원 정책은 별도의 report-only 상태입니다. 엄격한 자원 정책의 강제 적용은 별도 강화 작업입니다. 이 기록 정리에서는 CSP·환경변수·프로젝트 설정을 변경하지 않습니다.
 
 ## Key rotation
 
