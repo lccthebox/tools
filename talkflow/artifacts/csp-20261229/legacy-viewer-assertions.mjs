@@ -1,0 +1,42 @@
+// Execute only the existing viewer-specific assertions; never the legacy generation suite.
+import assert from 'node:assert/strict';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
+import {dirname,join,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import vm from 'node:vm';
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'../../..');
+const app=await readFile(join(root,'talkflow/app.js'),'utf8'),a=app.indexOf('  function viewerHtml(data){'),b=app.indexOf('  function download(',a);
+const viewerHtml=vm.runInNewContext(`(${app.slice(a,b).trim()})`,{}, {timeout:1000});
+const baseline=JSON.parse(await readFile(join(root,'talkflow/artifacts/csp-20261229/viewer-baseline.json'),'utf8'));
+const flow=JSON.parse(await readFile(join(root,'talkflow/artifacts/csp-20261229/flow-fixtures.json'),'utf8'));
+const simpleSource=await readFile(join(root,'talkflow/simple-qa.mjs'),'utf8');
+const label=simpleSource.indexOf('check("public viewer supports Simple topics",');
+const callbackStart=simpleSource.indexOf('await page.evaluate(',label)+'await page.evaluate('.length;
+const callbackEnd=simpleSource.indexOf(',generated[0])',callbackStart);
+assert.ok(label>=0&&callbackStart>label&&callbackEnd>callbackStart);
+const callback=simpleSource.slice(callbackStart,callbackEnd);
+const simpleDate=Object.keys(baseline.fixtures.simple.input)[0],simple={...baseline.fixtures.simple.input[simpleDate],date:simpleDate};
+assert.equal(vm.runInNewContext(`(${callback})(item)`,{TalkFlow:{viewerHtml},item:simple},{timeout:1000}),true);
+const checks=['exact changed simple-qa.mjs viewer predicate executed'];
+const topic=Object.values(baseline.fixtures.legacy.input)[0];
+const topics=Object.fromEntries(Array.from({length:8},(_,i)=>[`2027-01-${String(i+4).padStart(2,'0')}`,{...topic,date:`2027-01-${String(i+4).padStart(2,'0')}`} ]));
+const qaSource=await readFile(join(root,'talkflow/qa.mjs'),'utf8');
+const blockStart=qaSource.indexOf('  const viewerMarkup = await page.evaluate('),blockEnd=qaSource.indexOf('  await viewer.close();',blockStart)+'  await viewer.close();'.length;
+assert.ok(blockStart>=0&&blockEnd>blockStart);
+const block=qaSource.slice(blockStart,blockEnd);
+const evidence=join(root,'.omo/evidence/talkflow-csp-legacy-targeted');await mkdir(evidence,{recursive:true});
+const playwright=createRequire(import.meta.url)('playwright'),chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';const browser=await playwright.chromium.launch({headless:true,...(existsSync(chrome)?{executablePath:chrome}:{})});
+try{
+ const context=await browser.newContext();const viewer=await context.newPage();
+ const scope={viewer,page:{evaluate:async(fn,arg)=>fn(arg)},check:(name,pass)=>{assert.equal(Boolean(pass),true,name);checks.push(name)},TalkFlow:{viewerHtml,approvedMonth:()=>topics},structuredClone,join,evidence};
+ await vm.runInNewContext(`(async()=>{${block}})()`,scope,{timeout:1000});
+ const templateB=structuredClone(flow.fixture);templateB.date='2027-01-12';templateB.page1.template='B';templateB.page1.randomQuestions=Array.from({length:6},(_,i)=>`Synthetic random question ${i+1}?`);templateB.page1.balanceGame=Array.from({length:6},(_,i)=>({left:`Left ${i+1}`,right:`Right ${i+1}`,ko:`합성 선택 ${i+1}`}));
+ const page=await context.newPage();await page.setContent(viewerHtml({[templateB.date]:templateB}));assert.match(await page.locator('body').innerText(),/BALANCE GAME/);assert.match(await page.locator('body').innerText(),/Left 6 OR Right 6/);assert.equal(await page.locator('script').count(),0);checks.push('new v4 template B static viewer');
+ const unsupported={generationEngine:'v2-fail-closed',title:{en:'Synthetic unsupported topic'}},before=JSON.stringify(unsupported);
+ assert.match(viewerHtml({'2027-01-13':unsupported}),/공개 뷰어에서 지원하지 않는 형식/);assert.equal(JSON.stringify(unsupported),before);checks.push('unsupported engine message and input preservation');
+ const result={result:'PASS',checks,oldWholeSuitesExecuted:0,exactExistingViewerBlock:true,simplePredicateSha256:createHash('sha256').update(callback).digest('hex'),qaBlockSha256:createHash('sha256').update(block).digest('hex'),operatingRequests:0,recordedAt:new Date().toISOString()};
+ await writeFile(join(evidence,'result.json'),JSON.stringify(result,null,2)+'\n');console.log(`PASS ${checks.length} targeted viewer assertions; exact existing predicates only, no legacy generation or operating requests`);
+}finally{await browser.close()}

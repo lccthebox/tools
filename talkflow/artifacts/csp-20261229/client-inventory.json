@@ -1,0 +1,162 @@
+{
+  "sourceBase": "0de15e14493a1a26ec17eb3c91b00d721adf4ac7",
+  "scope": "all deployed talkflow/*.js (not QA mjs)",
+  "files": [
+    {
+      "file": "talkflow/anthropic-models.js",
+      "sha256": "d41e0cfc57f186945d18fef4dbaa5cc3218bfd065723b30fe0c3d2174b82fffb",
+      "hits": {
+        "network": [],
+        "dynamicCode": [],
+        "dynamicScript": [],
+        "inlineAttribute": []
+      }
+    },
+    {
+      "file": "talkflow/app.js",
+      "sha256": "8266dfbd3899a5b7513f4b7d3365c9f99d0b241311f108d1e96dd062be951a6c",
+      "hits": {
+        "network": [
+          19,
+          141,
+          159,
+          201,
+          1334,
+          1448,
+          1458,
+          1483,
+          1588,
+          1593,
+          1660,
+          1667,
+          1679
+        ],
+        "dynamicCode": [],
+        "dynamicScript": [],
+        "inlineAttribute": []
+      },
+      "sha256AtFinalReview": "60410e1c8c86a429971e1915fb3bb3a51b38447ff8369748ad500a4039676fea"
+    },
+    {
+      "file": "talkflow/conversation-fixtures.js",
+      "sha256": "debddf90e530d44d3be55aee2c5d8dc6d4095b7582633fcc8259f7c24e9da6a9",
+      "hits": {
+        "network": [],
+        "dynamicCode": [],
+        "dynamicScript": [],
+        "inlineAttribute": []
+      }
+    },
+    {
+      "file": "talkflow/generation-engine.js",
+      "sha256": "d967e7aaf42dbfe5defa6dfac3a7c97eacb103afc0800299e693c15d996b834b",
+      "hits": {
+        "network": [],
+        "dynamicCode": [],
+        "dynamicScript": [],
+        "inlineAttribute": []
+      }
+    },
+    {
+      "file": "talkflow/legacy-repair-prompt.js",
+      "sha256": "a1d2dd4f5837765f8a15f1acc9447ab743db920bd78694dc818e8f655a4935de",
+      "hits": {
+        "network": [],
+        "dynamicCode": [],
+        "dynamicScript": [],
+        "inlineAttribute": []
+      }
+    },
+    {
+      "file": "talkflow/member.js",
+      "sha256": "128350a77d6bd430604c810370aa98add5423d43e8a6fe64bb8f32829ad3a819",
+      "hits": {
+        "network": [
+          10,
+          10,
+          11,
+          11,
+          11,
+          12,
+          24,
+          30,
+          31
+        ],
+        "dynamicCode": [],
+        "dynamicScript": [],
+        "inlineAttribute": []
+      }
+    },
+    {
+      "file": "talkflow/sample-topics.js",
+      "sha256": "0664309d35852dc0935bc39d55a04e7206ae182a5f28ba00b6d0a74cdc04b0dd",
+      "hits": {
+        "network": [],
+        "dynamicCode": [],
+        "dynamicScript": [],
+        "inlineAttribute": []
+      }
+    },
+    {
+      "file": "talkflow/session-workflow.js",
+      "sha256": "6189b9c44ee99a5d524d00c2993074caba2a244ef454e2808336a5f987a84ec0",
+      "hits": {
+        "network": [],
+        "dynamicCode": [],
+        "dynamicScript": [],
+        "inlineAttribute": []
+      }
+    },
+    {
+      "file": "talkflow/simple-generation.js",
+      "sha256": "2bf23a3d0023b726f31510cf6bd91ee323b01d2e6876e54a5b92357c409baabc",
+      "hits": {
+        "network": [],
+        "dynamicCode": [],
+        "dynamicScript": [],
+        "inlineAttribute": []
+      }
+    },
+    {
+      "file": "talkflow/talkflow-ai-client.js",
+      "sha256": "20d20680e26dabc40b06f52c1fb23b802160f24330fc50297a271739e450b862",
+      "hits": {
+        "network": [
+          6,
+          10,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "dynamicCode": [],
+        "dynamicScript": [],
+        "inlineAttribute": []
+      }
+    },
+    {
+      "file": "talkflow/topic-v4-generation.js",
+      "sha256": "43cf941b4fc4d030269112cf1387daa39eac17aae94b5b6e983ca15b44cdd877",
+      "hits": {
+        "network": [],
+        "dynamicCode": [],
+        "dynamicScript": [],
+        "inlineAttribute": []
+      }
+    }
+  ],
+  "dynamicCodeHits": 0,
+  "dynamicScriptHits": 0,
+  "inlineAttributeHits": 0,
+  "classifiedNetwork": [
+    "same-origin TalkFlow API via client request/timedFetch",
+    "https://api.github.com/gists via gistPush only",
+    "source/Gist display links and schema/example URLs are data, not requests"
+  ],
+  "knownFutureStyleLimit": "inline styles retained for existing print/QR/category layouts",
+  "operatingConnections": 0,
+  "finalLineEndingNormalization": "app.js one CRLF normalized to LF; counts/source semantics unchanged"
+}

@@ -34,7 +34,11 @@ SQL은2026-12-16 사용자가 적용했고 당시 권한·본문·원장 확인 
 
 ## Browser resource policy
 
-`vercel.json`의 object/base/frame CSP는 강제 정책이고, script/style/connect 등 자원 정책은 별도의 report-only 상태입니다. 엄격한 자원 정책의 강제 적용은 별도 강화 작업입니다. 이 기록 정리에서는 CSP·환경변수·프로젝트 설정을 변경하지 않습니다.
+`vercel.json`은 TalkFlow 문서에 하나의 강제 CSP를 적용합니다. 스크립트는 same-origin만 허용하고 inline script·이벤트 속성·eval·임의 외부 스크립트를 막습니다. 브라우저 통신은 same-origin API와 기존 Gist 연결용 `https://api.github.com`으로 한정합니다. object/frame/worker는 차단하고 base/form은 same-origin으로 제한합니다.
+
+인쇄·기존 화면 서식에 필요한 inline style, Google Fonts의 CSS/폰트 출처, HTTPS/data/blob 이미지와 same-origin/blob media는 명시적으로 유지합니다. 이는 inline script 실행 허용이 아닙니다. 공개 뷰어는 실행 코드 없이 escaped 정적 HTML을 만들며, 한 토픽의 형식 오류가 다른 토픽이나 Gist JSON 백업을 중단시키지 않도록 격리합니다. 기존 v2/simple 출력 구조와 Blob·다운로드·v4 인쇄는 합성 입력으로 확인합니다.
+
+정책 수집 endpoint나 새 외부 전송처는 추가하지 않습니다. 초기 광범위 report-only 정책은 제거합니다. 이번 강화의 검토·새 시험·배포 근거는 [CSP 작업 기록](TALKFLOW-CSP-20261229.md)을 따르며, 정책을 바꾸었다는 이유로 이미 통과한 SQL·세션·초안 시험을 반복하지 않습니다.
 
 ## Key rotation
 
