@@ -1,0 +1,15 @@
+PASS CSP synthetic generation transport
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+page.waitForSelector: Timeout 10000ms exceeded.
+Call log:
+  - waiting for locator('.v43-editor') to be visible
+
+    at C:\Users\thebox\Documents\thebox-admin\tmp\talkflow-csp-enforcement-20261229\talkflow\csp-browser-qa.mjs:155:14 {
+  log: [ "  - waiting for locator('.v43-editor') to be visible" ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.18.0

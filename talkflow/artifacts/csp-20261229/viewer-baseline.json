@@ -1,0 +1,240 @@
+{
+  "sourceCommit": "0de15e14493a1a26ec17eb3c91b00d721adf4ac7",
+  "sourceSha256": "b085dd9b2eddd58ec6ca378233f13d62055454018af51a7afc4fde4d461c050a",
+  "syntheticOnly": true,
+  "fixtures": {
+    "legacy": {
+      "input": {
+        "2027-01-04": {
+          "title": {
+            "en": "A <script>window.cspInjected=true</script> & \"quoted\" topic",
+            "ko": "공개 뷰어 합성 토픽"
+          },
+          "hook": {
+            "en": "A safe opening.",
+            "ko": "합성 시작 문장"
+          },
+          "smallTalk": [
+            {
+              "questionEn": "What helps you decide?",
+              "questionKo": "어떻게 결정하나요?",
+              "starter": "I think so.",
+              "exampleFollowUp": "Give an example.",
+              "deeperFollowUp": "Why does it matter?"
+            }
+          ],
+          "easyEntry": [
+            {
+              "questionEn": "What helps you decide?",
+              "questionKo": "어떻게 결정하나요?",
+              "starter": "I think so.",
+              "exampleFollowUp": "Give an example.",
+              "deeperFollowUp": "Why does it matter?"
+            }
+          ],
+          "mainDiscussion": [
+            {
+              "questionEn": "What helps you decide?",
+              "questionKo": "어떻게 결정하나요?",
+              "starter": "I think so.",
+              "exampleFollowUp": "Give an example.",
+              "deeperFollowUp": "Why does it matter?"
+            }
+          ],
+          "finalRound": {
+            "questionEn": "What will you try?"
+          }
+        }
+      },
+      "expectedMain": "<header class=\"topic-hero\"><p class=\"eyebrow\">2027-01-04</p><h1>A &lt;script&gt;window.cspInjected=true&lt;/script&gt; &amp; &quot;quoted&quot; topic<span class=\"ko-title\">공개 뷰어 합성 토픽</span></h1></header><section class=\"flow-card\"><h2>Topic Hook</h2><p class=\"en\">A safe opening.</p><p class=\"ko\">합성 시작 문장</p></section><section class=\"flow-card\"><h2>Small Talk</h2><div class=\"question-list\"><article class=\"question\"><div class=\"en\">What helps you decide?</div><div class=\"ko\">어떻게 결정하나요?</div><div class=\"starter\"><b>STARTER</b> I think so.</div></article></div></section><section class=\"flow-card\"><h2>Easy Entry</h2><div class=\"question-list\"><article class=\"question\"><div class=\"en\">What helps you decide?</div><div class=\"ko\">어떻게 결정하나요?</div><div class=\"starter\"><b>STARTER</b> I think so.</div></article></div></section><section class=\"flow-card\"><h2>Main Discussion</h2><div class=\"question-list\"><article class=\"question\"><div class=\"en\">What helps you decide?</div><div class=\"ko\">어떻게 결정하나요?</div><div class=\"starter\"><b>STARTER</b> I think so.</div><div class=\"followups\"><div class=\"followup\"><b>KEEP IT GOING</b>Give an example.</div><div class=\"followup\"><b>GO DEEPER</b>Why does it matter?</div></div></article></div></section><section class=\"flow-card\"><h2>Final Round</h2><p class=\"en\">What will you try?</p></section>"
+    },
+    "simple": {
+      "input": {
+        "2027-01-05": {
+          "generationEngine": "v3-simple",
+          "title": {
+            "en": "Synthetic Simple Topic",
+            "ko": "간단한 합성 토픽"
+          },
+          "session1": {
+            "story": {
+              "heading": "A small story",
+              "en": [
+                "One morning.",
+                "A new choice."
+              ],
+              "ko": [
+                "어느 아침.",
+                "새로운 선택."
+              ]
+            },
+            "easyTalk": [
+              {
+                "en": "What is easy?",
+                "ko": "무엇이 쉬워요?"
+              }
+            ],
+            "realTalk": [
+              {
+                "en": "What is different?",
+                "ko": "무엇이 달라요?"
+              }
+            ],
+            "expressions": [
+              {
+                "en": "Let us try.",
+                "ko": "해봅시다."
+              }
+            ]
+          },
+          "session2": {
+            "activity": {
+              "name": "Choose together",
+              "instructionKo": "함께 선택하세요.",
+              "materials": [
+                {
+                  "en": "One option",
+                  "ko": "선택지 하나"
+                }
+              ]
+            },
+            "groupResult": {
+              "en": "We agree.",
+              "ko": "동의합니다."
+            },
+            "finalQuestion": {
+              "en": "What is next?",
+              "ko": "다음은 무엇인가요?"
+            }
+          }
+        }
+      },
+      "expectedMain": "<header class=\"topic-hero\"><p class=\"eyebrow\">2027-01-05 · SIMPLE CONVERSATION</p><h1>Synthetic Simple Topic<span class=\"ko-title\">간단한 합성 토픽</span></h1></header><section class=\"flow-card\"><h2>A small story</h2><p class=\"en\">One morning. A new choice.</p><p class=\"ko\">어느 아침. 새로운 선택.</p></section><section class=\"flow-card\"><h2>EASY TALK</h2><div class=\"question-list\"><article class=\"question\"><div class=\"en\">What is easy?</div><div class=\"ko\">무엇이 쉬워요?</div></article></div></section><section class=\"flow-card\"><h2>REAL TALK</h2><div class=\"question-list\"><article class=\"question\"><div class=\"en\">What is different?</div><div class=\"ko\">무엇이 달라요?</div></article></div></section><section class=\"flow-card\"><h2>TODAY’S ENGLISH</h2><p><b>Let us try.</b><br><span class=\"ko\">해봅시다.</span></p></section><section class=\"flow-card\"><h2>TODAY’S ACTIVITY · Choose together</h2><p class=\"ko\">함께 선택하세요.</p><p><b>One option</b><br><span class=\"ko\">선택지 하나</span></p><h3>GROUP RESULT</h3><p>We agree.</p><p class=\"ko\">동의합니다.</p><h3>FINAL QUESTION</h3><p>What is next?</p><p class=\"ko\">다음은 무엇인가요?</p></section>"
+    }
+  },
+  "printTopic": {
+    "id": "published-2026-10-01",
+    "date": "2026-10-01",
+    "topicVersion": "topic-v4.3",
+    "generationEngine": "v4-topic-v43",
+    "title": {
+      "en": "Published Topic",
+      "ko": "승인 토픽"
+    },
+    "category": {
+      "en": "LIFE",
+      "ko": "",
+      "color": "#355E3B"
+    },
+    "page1": {
+      "template": "A",
+      "title": {
+        "en": "Published Topic",
+        "ko": "승인 토픽"
+      },
+      "category": "LIFE",
+      "categoryColor": "#355E3B",
+      "story": {
+        "star": "Namjoon",
+        "fictional": true,
+        "en": "Namjoon visits a small neighborhood cafe and has to choose between two familiar drinks before work.",
+        "ko": "남준은 출근 전 동네 카페에서 두 음료 중 하나를 고릅니다."
+      },
+      "keyWords": [
+        {
+          "en": "cafe",
+          "ko": "카페"
+        },
+        {
+          "en": "familiar",
+          "ko": "익숙한"
+        },
+        {
+          "en": "choose",
+          "ko": "고르다"
+        },
+        {
+          "en": "routine",
+          "ko": "일상"
+        }
+      ],
+      "quickVote": {
+        "question": "Which drink would you choose?",
+        "options": [
+          "Coffee",
+          "Tea",
+          "Either"
+        ]
+      },
+      "easyTalk": [
+        "How do you start your day?",
+        "Do you like routines?",
+        "What drink do you order often?"
+      ],
+      "realTalk": [
+        "Can routines make life easier?",
+        "When do you change a habit?",
+        "What small choice affects your day?"
+      ],
+      "todayEnglish": [
+        "I usually order coffee.",
+        "I need a change.",
+        "That sounds familiar.",
+        "I will try it."
+      ]
+    },
+    "page2": {
+      "template": "ARTICLE",
+      "title": "A small daily choice",
+      "category": "CULTURE",
+      "categoryColor": "#1F4D3D",
+      "article": "Daily choices can shape a routine. People often repeat familiar actions because they save time. A small change can make a day feel new. Some people enjoy planning each choice. Others prefer to decide in the moment.",
+      "keyWords": [
+        {
+          "en": "choice",
+          "ko": "선택"
+        },
+        {
+          "en": "routine",
+          "ko": "일상"
+        },
+        {
+          "en": "repeat",
+          "ko": "반복하다"
+        },
+        {
+          "en": "plan",
+          "ko": "계획하다"
+        },
+        {
+          "en": "moment",
+          "ko": "순간"
+        }
+      ],
+      "stance": {
+        "question": "Which is better?",
+        "options": [
+          "Plan",
+          "Decide later",
+          "Mix both"
+        ]
+      },
+      "discussion": [
+        "Do you plan your mornings?",
+        "What routine do you enjoy?",
+        "When do you change your plan?",
+        "Do small choices matter?",
+        "What would you try this week?"
+      ],
+      "quiz": {
+        "question": "What is this about?",
+        "options": [
+          "Daily choices",
+          "Sports",
+          "Travel"
+        ],
+        "answer": 0
+      }
+    }
+  }
+}

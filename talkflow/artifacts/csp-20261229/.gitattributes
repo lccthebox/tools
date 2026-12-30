@@ -1,0 +1,2 @@
+# Preserve original evidence bytes; CRLF in raw reviews is intentional.
+** -text whitespace=cr-at-eol

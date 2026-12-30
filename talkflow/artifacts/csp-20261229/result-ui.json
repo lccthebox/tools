@@ -1,0 +1,96 @@
+{
+  "result": "PASS",
+  "groups": [
+    "ui"
+  ],
+  "checks": [
+    "enforced-policy-contract",
+    "script-free-static-viewers",
+    "all-client-script-inventory",
+    "mixed-and-malformed-viewer-isolation",
+    "mixed-gist-json-and-viewer-preserved",
+    "self-scripts-and-existing-function-event-handlers",
+    "permitted-font-css-and-existing-styles",
+    "same-origin-api-allowed",
+    "prior-synthetic-generator-proof-reused",
+    "direct-edit-under-csp",
+    "approval-under-csp",
+    "gist-json-and-static-viewer-files-under-csp",
+    "gist-pull-same-origin-under-csp",
+    "no-unexpected-network-or-page-errors",
+    "isolated-synthetic-api-only"
+  ],
+  "policy": "default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' https: data: blob:; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https://api.github.com; frame-src 'none'; media-src 'self' blob:; worker-src 'none'; form-action 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+  "browser": "159.0.8154.113",
+  "fixtures": "synthetic-only",
+  "reusedGenerationProof": "tmp/csp-new-policy-run-5.log and generated-synthetic-topic.json",
+  "existingQaSuitesReexecuted": 0,
+  "operatingConnections": 0,
+  "operatingWrites": 0,
+  "aiCalls": 0,
+  "externalGistWrites": 0,
+  "pageErrors": [],
+  "consoleErrors": [],
+  "unexpectedRequests": [],
+  "mockCalls": [
+    {
+      "method": "GET",
+      "path": "mock:google-font-styles"
+    },
+    {
+      "method": "GET",
+      "path": "/api/talkflow/status/",
+      "tool": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/talkflow/admin-topics/",
+      "tool": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/talkflow/published-topics",
+      "tool": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/talkflow/status/",
+      "tool": ""
+    },
+    {
+      "method": "GET",
+      "path": "mock:google-font-styles"
+    },
+    {
+      "method": "GET",
+      "path": "/api/talkflow/status/",
+      "tool": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/talkflow/admin-topics/",
+      "tool": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/talkflow/published-topics",
+      "tool": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/api/talkflow/published-topics",
+      "tool": ""
+    },
+    {
+      "method": "PATCH",
+      "path": "mock:github"
+    },
+    {
+      "method": "POST",
+      "path": "/api/talkflow/login/",
+      "tool": ""
+    }
+  ],
+  "expectedBlockedViolations": [],
+  "pdfPages": null
+}
