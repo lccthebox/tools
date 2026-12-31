@@ -234,3 +234,11 @@ main{width:min(1000px,calc(100% - 72px));margin:0 auto}
 /* 2026-11-12 Page 1 point: members asked what each story is about, so a short Korean line opens Page 1. */
 .member-point{display:grid;gap:4px;margin:20px 0 0;padding:12px 14px;border-radius:10px;background:color-mix(in srgb,var(--category) 8%,#fff);font-size:15px;line-height:1.5}.member-point b{color:var(--category);font-size:12px;letter-spacing:.04em}.member-point span{color:var(--ink);font-weight:600;word-break:keep-all}
 @media(max-width:640px){.member-point{margin-top:16px;font-size:14px}}
+/* 2026-12-31 login guidance: input format hint, and what to do when the registered details do not match. */
+.login-card .field-hint{color:var(--muted);font-size:13px;font-weight:500;line-height:1.5;word-break:keep-all}
+.form-error{line-height:1.55;word-break:keep-all}
+.login-card input[aria-invalid=true]{border-color:var(--danger)}
+.login-help{display:grid;gap:8px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--app-bg);color:var(--ink);font-size:14px;line-height:1.6;word-break:keep-all}
+.login-help[hidden]{display:none}
+.login-help p{margin:0}
+.login-help a{display:inline-block;padding:4px 0;color:var(--green);font-weight:700;text-decoration:underline;text-underline-offset:3px}
