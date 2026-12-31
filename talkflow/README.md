@@ -51,6 +51,7 @@ Content Fill은 서버가 소유한 얕은 transport schema로 구조만 제한�
 node talkflow/run-qa.mjs
 ```
 
+- 저장소의 `tests/*.test.js`(보안 헤더·세션 등)도 함께 실행합니다. 이것만 돌리려면 `node talkflow/run-qa.mjs ../tests/`를 씁니다.
 - `node talkflow/run-qa.mjs topic-v4`처럼 이름 일부를 주면 해당 스크립트만 실행합니다. `--jobs=N`으로 동시 실행 수를 바꿉니다.
 - v4.3 이전 화면(리더 인쇄물, 샘플 토픽, Simple/v2 엔진)용 스크립트는 기본에서 제외되며 `--all`로 함께 실행합니다. 목록과 이유는 `run-qa.mjs` 상단에 있습니다.
 - 배포 주소나 내보낸 토픽 파일이 필요한 스크립트는 직접 실행합니다.
