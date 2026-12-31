@@ -1,4 +1,4 @@
-// Runs every current TalkFlow QA script in parallel and exits non-zero when any fails.
+// Runs every current TalkFlow QA script and ../tests/*.test.js in parallel and exits non-zero when any fails.
 // Usage: node talkflow/run-qa.mjs [--all] [--jobs=N] [name-filter]
 import {spawn} from "node:child_process";
 import {readdir} from "node:fs/promises";
@@ -34,7 +34,8 @@ const LEGACY=new Map([
 
 const args=process.argv.slice(2),all=args.includes("--all"),jobsArg=args.find(arg=>arg.startsWith("--jobs=")),filter=args.find(arg=>!arg.startsWith("--"))||"";
 const jobs=Math.max(1,Number(jobsArg?.slice(7))||Math.min(4,availableParallelism()));
-const scripts=(await readdir(root)).filter(name=>/(?:-qa|^qa)\.mjs$|\.test\.mjs$/.test(name)&&name!=="run-qa.mjs"&&!MANUAL.has(name)&&(all||!LEGACY.has(name))&&name.includes(filter)).sort();
+const unitTests=(await readdir(join(root,"../tests"))).filter(name=>name.endsWith(".test.js")).map(name=>`../tests/${name}`);
+const scripts=[...(await readdir(root)).filter(name=>/(?:-qa|^qa)\.mjs$|\.test\.mjs$/.test(name)&&name!=="run-qa.mjs"&&!MANUAL.has(name)&&(all||!LEGACY.has(name))),...unitTests].filter(name=>name.includes(filter)).sort();
 
 function run(name){
   return new Promise(resolve=>{

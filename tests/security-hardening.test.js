@@ -27,13 +27,34 @@ test('malformed session cookies return an unauthenticated status and protected 4
   }
 });
 
-test('TalkFlow HTML routes send enforced embedding protection and report-only resource policy', () => {
+// Policy and reasons: talkflow/TALKFLOW-CSP-20261229.md. Change both together with vercel.json.
+const TALKFLOW_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "script-src-attr 'none'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "img-src 'self' https: data: blob:",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "connect-src 'self' https://api.github.com",
+  "frame-src 'none'",
+  "media-src 'self' blob:",
+  "worker-src 'none'",
+  "form-action 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'none'"
+].join('; ');
+
+test('TalkFlow HTML routes enforce the full resource policy with no report-only leftover', () => {
   const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../vercel.json'), 'utf8'));
-  const rule = config.headers.find(entry => entry.source === '/talkflow/(.*)');
-  const headers = Object.fromEntries(rule.headers.map(({ key, value }) => [key, value]));
-  assert.equal(headers['Content-Security-Policy'], "object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
-  assert.match(headers['Content-Security-Policy-Report-Only'] || '', /default-src 'self'/);
-  assert.match(headers['Content-Security-Policy-Report-Only'], /connect-src 'self' https: wss:/);
-  assert.equal(headers['Content-Security-Policy-Report-Only'], "default-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; font-src 'self' https: data:; connect-src 'self' https: wss:; frame-src https:; media-src 'self' https: blob:; worker-src 'self' blob:");
+  const rules = config.headers.filter(entry => entry.source === '/talkflow/(.*)');
+  assert.equal(rules.length, 1);
+  const headers = Object.fromEntries(rules[0].headers.map(({ key, value }) => [key, value]));
+  assert.equal(headers['Content-Security-Policy'], TALKFLOW_CSP);
   assert.equal(headers['X-Frame-Options'], 'DENY');
+
+  // One enforced header only: a duplicate or a report-only copy anywhere would blur what is enforced.
+  const policyKeys = config.headers.flatMap(entry => entry.headers)
+    .map(({ key }) => key.toLowerCase()).filter(key => key.startsWith('content-security-policy'));
+  assert.deepEqual(policyKeys, ['content-security-policy']);
 });
